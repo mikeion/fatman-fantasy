@@ -13,7 +13,7 @@ position rankings, bye-week pileups, rookies) plus what it does not:
 The intervals treat starters as independent. That understates team variance
 when a manager stacks a QB with his own receiver; the copula comes later.
 
-Writes html5up-landed/assets/data/draft_report.json.
+Writes site/assets/data/draft_report.json.
 """
 import collections
 import datetime
@@ -27,7 +27,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 ARCHIVE = HERE / "output" / "sleeper" / "projections"
 POINTS_CACHE = HERE / "output" / "sleeper" / "weekly_stats_cache.json"
-OUT = HERE.parent / "html5up-landed" / "assets" / "data" / "draft_report.json"
+OUT = HERE.parent / "site" / "assets" / "data" / "draft_report.json"
 
 LEAGUE_ID = "1389689478104231936"
 HISTORY = {"2025": ("1257482235834028032", "1257482235834028033"),

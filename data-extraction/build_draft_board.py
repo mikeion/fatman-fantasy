@@ -15,7 +15,7 @@ from pathlib import Path
 import openpyxl
 
 XLSX = Path.home() / "Downloads" / "DraftSheets_2026 (Copy).xlsx"
-OUT = Path(__file__).parent.parent / "html5up-landed" / "assets" / "data" / "draft_board.json"
+OUT = Path(__file__).parent.parent / "site" / "assets" / "data" / "draft_board.json"
 CHEN = "https://s3-us-west-1.amazonaws.com/fftiers/out/text_{}.txt"
 SLEEPER_PROJ = ("https://api.sleeper.app/projections/nfl/2026?season_type=regular"
                 "&position[]=QB&position[]=RB&position[]=WR&position[]=TE"

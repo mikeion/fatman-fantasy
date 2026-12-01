@@ -8,7 +8,7 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..', 'html5up-landed');
+const ROOT = path.join(__dirname, '..', 'site');
 const src = fs.readFileSync(path.join(ROOT, 'assets/js/draft.js'), 'utf8');
 const board = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/data/draft_board.json'), 'utf8')).players;
 

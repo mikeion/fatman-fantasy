@@ -3,8 +3,8 @@
 
 Run Thursday morning, before the first game. Writes two files:
 
-  html5up-landed/assets/data/week_report.json              the latest week
-  html5up-landed/assets/data/weeks/{season}_w{week}.json   kept forever
+  site/assets/data/week_report.json              the latest week
+  site/assets/data/weeks/{season}_w{week}.json   kept forever
 
 The dashboard reads the latest file for the current week and the per-week
 files to score past predictions against what happened. The snapshot is the
@@ -23,7 +23,7 @@ from draft_report import (BASE, LEAGUE_ID, NAMES, SIMS, CALIBRATION_SEASONS, bes
                           load_residuals, projections, quantile, simulate)
 
 HERE = Path(__file__).parent
-DATA = HERE.parent / "html5up-landed" / "assets" / "data"
+DATA = HERE.parent / "site" / "assets" / "data"
 
 
 def main():

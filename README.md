@@ -15,15 +15,12 @@ Stats, history and projections for our fantasy football league, going back to 20
 | `wrapped.html?manager=<sleeper name>` | 2025 Season Wrapped, a scrolling recap for each manager |
 | `draft.html` | Live draft board used on draft day (not in the nav) |
 
-`elements.html`, `left-sidebar.html`, `right-sidebar.html` and `no-sidebar.html` are leftovers from the HTML5 UP template and aren't linked anywhere.
-
 ## How it works
 
-- **Static site, no build step.** Everything served lives in `html5up-landed/`. Netlify publishes that folder (see `netlify.toml`), and every push to `main` updates the live site within a minute or two.
+- **Static site, no build step.** Everything served lives in `site/`. Netlify publishes that folder (see `netlify.toml`), and every push to `main` updates the live site within a minute or two.
 - **Current seasons come straight from the Sleeper API** in the browser (`assets/js/league-data.js`). Sleeper needs no API key.
-- **Older seasons are frozen JSON.** MFL and Yahoo data were pulled once by the scripts in `data-extraction/` and saved to `html5up-landed/assets/data/`.
-- **Projections and win probabilities are precomputed** by Python scripts in `data-extraction/`, which write JSON into `html5up-landed/assets/data/`. A scheduled job keeps them current (next section).
-- **All-time head-to-head records are computed in the browser.** The page first asks `/api/h2h` for a cached copy; `html5up-landed/netlify/functions/` has functions meant to serve one, but Netlify isn't configured to deploy them, so that request 404s and the page falls back to computing the records itself.
+- **Older seasons are frozen JSON.** MFL and Yahoo data were pulled once by the scripts in `data-extraction/` and saved to `site/assets/data/`.
+- **Projections and win probabilities are precomputed** by Python scripts in `data-extraction/`, which write JSON into `site/assets/data/`. A scheduled job keeps them current (next section).
 
 ## How it updates each week
 
@@ -40,21 +37,21 @@ Until Thursday's job runs, the homepage requests a snapshot for the current week
 ## Repo map
 
 ```
-html5up-landed/            the website (this is what gets deployed)
+site/                      the website (this is what gets deployed)
   *.html                   one file per page
   assets/js/               page logic; league-data.js holds the Sleeper calls and league ID
   assets/css/              styles; main.css is the template, the others are per page
   assets/data/             JSON the pages read (history, draft report, weekly snapshots)
   assets/data/weeks/       one locked snapshot per week; don't edit by hand
-  netlify/functions/       head-to-head cache (not currently deployed)
 data-extraction/           Python scripts that pull data and write the JSON above
   output/                  raw pulls and intermediate files
   stan/                    Stan model of weekly scores pooled across leagues
 writeups/                  LaTeX writeups (and their PDFs) built from the analysis scripts
+docs/                      roadmaps: ideas that haven't been built yet
 .github/workflows/         the twice-weekly snapshot job
 ```
 
-`FEATURES_ROADMAP.md` and `PREDICTIVE_MODELING_ROADMAP.md` list ideas that haven't been built yet, if you're looking for something to work on.
+If you're looking for something to work on, `docs/FEATURES_ROADMAP.md` and `docs/PREDICTIVE_MODELING_ROADMAP.md` list ideas that haven't been built yet.
 
 ## Running it locally
 
@@ -62,13 +59,13 @@ You need git, Python 3 and a browser. No accounts or API keys.
 
 ```bash
 git clone https://github.com/mikeion/sleeperleague-2025.git
-cd sleeperleague-2025/html5up-landed
+cd sleeperleague-2025/site
 python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000. Opening `index.html` straight from the file system won't work, because the pages load their JSON from absolute paths like `/assets/data/...`.
 
-Node is only needed for the draft model test below; the site itself doesn't use it.
+Node is only needed for the draft model test mentioned below.
 
 ## Rebuilding the data
 
@@ -77,7 +74,7 @@ The weekly scripts use only the Python standard library, so there's nothing to i
 ```bash
 cd data-extraction
 python3 archive_projections.py   # Sleeper weekly projections + actuals, 2018 to now
-python3 draft_report.py          # writes html5up-landed/assets/data/draft_report.json
+python3 draft_report.py          # writes site/assets/data/draft_report.json
 python3 week_report.py           # locks this week's projections, intervals and win probabilities
 ```
 
@@ -99,7 +96,7 @@ Netlify builds a Deploy Preview for every pull request, a full copy of the site 
 
 A few things to keep in mind:
 
-- The league ID for the current season is set in two places: `CURRENT_LEAGUE_ID` in `html5up-landed/assets/js/league-data.js` and `LEAGUE_ID` in `data-extraction/draft_report.py`. Change both when a new season starts, or to point the site at a different league.
+- The league ID for the current season is set in two places: `CURRENT_LEAGUE_ID` in `site/assets/js/league-data.js` and `LEAGUE_ID` in `data-extraction/draft_report.py`. Change both when a new season starts, or to point the site at a different league.
 - Don't edit files in `assets/data/weeks/` by hand; they're the record the model gets graded against.
 - Don't commit credentials. `.gitignore` covers the Yahoo token cache and the usual secret files.
 - Commit messages: a short imperative summary line ("Fix the tiebreak in standings"), with more detail below it if needed.
@@ -109,4 +106,4 @@ A few things to keep in mind:
 - [Sleeper API](https://docs.sleeper.com/) for league data
 - Chart.js for graphs
 - GSAP ScrollTrigger for the Wrapped animations
-- [Landed by HTML5 UP](https://html5up.net/landed) for the design (CC BY 3.0, see `html5up-landed/LICENSE.txt`)
+- [Landed by HTML5 UP](https://html5up.net/landed) for the design (CC BY 3.0, see `site/LICENSE.txt`)

@@ -1,5 +1,5 @@
 [build]
-  publish = "html5up-landed"
+  publish = "site"
   command = "echo 'No build command required'"
 
 [[headers]]

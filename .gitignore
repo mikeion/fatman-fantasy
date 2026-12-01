@@ -40,3 +40,6 @@ __pycache__/
 
 # yahoofantasy CLI cache (holds OAuth tokens)
 .yahoofantasy
+
+# LaTeX build output
+*.out
