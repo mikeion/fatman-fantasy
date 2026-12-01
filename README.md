@@ -58,8 +58,8 @@ If you're looking for something to work on, `docs/FEATURES_ROADMAP.md` and `docs
 You need git, Python 3 and a browser. No accounts or API keys.
 
 ```bash
-git clone https://github.com/mikeion/sleeperleague-2025.git
-cd sleeperleague-2025/site
+git clone https://github.com/mikeion/fatman-fantasy.git
+cd fatman-fantasy/site
 python3 -m http.server 8000
 ```
 
