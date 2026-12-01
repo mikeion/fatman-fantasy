@@ -43,3 +43,6 @@ __pycache__/
 
 # LaTeX build output
 *.out
+
+# Claude Code settings (kept local)
+.claude/
