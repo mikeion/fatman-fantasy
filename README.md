@@ -23,15 +23,15 @@ Stats, history and projections for our fantasy football league, going back to 20
 - **Current seasons come straight from the Sleeper API** in the browser (`assets/js/league-data.js`). Sleeper needs no API key.
 - **Older seasons are frozen JSON.** MFL and Yahoo data were pulled once by the scripts in `data-extraction/` and saved to `html5up-landed/assets/data/`.
 - **Projections and win probabilities are precomputed** by Python scripts in `data-extraction/`, which write JSON into `html5up-landed/assets/data/`. A scheduled job keeps them current (next section).
+- **All-time head-to-head records are computed in the browser.** The page first asks `/api/h2h` for a cached copy; `html5up-landed/netlify/functions/` has functions meant to serve one, but Netlify isn't configured to deploy them, so that request 404s and the page falls back to computing the records itself.
 
 ## How it updates each week
 
-Nobody has to do anything during the season. Four things keep the site current:
+Nobody has to do anything during the season. Three things keep the site current:
 
 1. **Every page load.** Scores, standings, matchups, rosters and transactions are fetched from Sleeper when someone opens a page, so they're as fresh as Sleeper is.
 2. **Thursday 13:00 UTC (9am Eastern), GitHub Actions.** `.github/workflows/weekly-snapshot.yml` runs `archive_projections.py` to save the latest Sleeper projections, then `week_report.py` to lock this week's projections, 80% intervals and win probabilities into `assets/data/weeks/<season>_w<week>.json`. That file is what the homepage's win probabilities and model scorecard read.
 3. **Tuesday 13:00 UTC, same job.** Runs `archive_projections.py` only, to record the final stat lines from the week just played.
-4. **Tuesday 00:00 UTC (Monday evening Eastern), Netlify.** The scheduled function `netlify/functions/refresh-h2h.mjs` recomputes the all-time head-to-head table and stores it in Netlify Blobs; `/api/h2h` serves it.
 
 When steps 2 or 3 change any data, the job commits it to `main` as `snapshot-bot`, and Netlify deploys that commit like any other push. GitHub often starts scheduled jobs several hours late (recent runs started between 21:00 and 23:00 UTC), which is still before Thursday's game. To run it by hand, go to **Actions → Weekly projections snapshot → Run workflow**; a manual run does both the archive and the weekly lock.
 
@@ -46,7 +46,7 @@ html5up-landed/            the website (this is what gets deployed)
   assets/css/              styles; main.css is the template, the others are per page
   assets/data/             JSON the pages read (history, draft report, weekly snapshots)
   assets/data/weeks/       one locked snapshot per week; don't edit by hand
-  netlify/functions/       head-to-head cache
+  netlify/functions/       head-to-head cache (not currently deployed)
 data-extraction/           Python scripts that pull data and write the JSON above
   output/                  raw pulls and intermediate files
   stan/                    Stan model of weekly scores pooled across leagues
@@ -68,7 +68,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Opening `index.html` straight from the file system won't work, because the pages load their JSON from absolute paths like `/assets/data/...`.
 
-If you want to try the Netlify functions too, install Node 20 and run `npm install && npx netlify dev` inside `html5up-landed/`. You don't need this for most changes.
+Node is only needed for the draft model test below; the site itself doesn't use it.
 
 ## Rebuilding the data
 
@@ -95,7 +95,7 @@ The Yahoo and MFL extractors need extra packages (`pip install -r requirements.t
 4. **Check it in the browser** with the local server above. Open the browser console and make sure your change doesn't add errors on the pages you touched (the current-week 404 described above is normal). If you changed `assets/js/draft.js`, also run `node data-extraction/test_draft_model.js` (needs Node).
 5. **Commit and push**, then open a pull request against `main`. Say what changed and why, and add a screenshot for anything visual.
 
-Merging to `main` deploys the live site right away, so Mike reviews each PR before merging.
+Netlify builds a Deploy Preview for every pull request, a full copy of the site with your change at its own URL, and posts the link on the PR. For PRs from a fork, Mike approves the preview in Netlify before it builds. Merging to `main` deploys the live site right away, so Mike reviews each PR before merging.
 
 A few things to keep in mind:
 
