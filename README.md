@@ -1,58 +1,112 @@
 # Fat Man's Fantasy Dashboard
 
-A dashboard for tracking our fantasy league stats. Built using the Sleeper API to pull in real-time data from our league history.
+Stats, history and projections for our fantasy football league, going back to 2016. Live at **https://fatmanfantasy.netlify.app/**.
 
-## What's in here
+## What's on the site
 
-- Current season standings and weekly matchups
-- Historical stats going back to when we started using Sleeper (2022)
-- Waiver wire activity and FAAB spending
-- Weekly scoring trends and power rankings
-- Trade history
-- **2025 Season Wrapped** - Spotify Wrapped-style season highlights
-- **Draft Report** - post-draft cards, projected lineups with 80% intervals, Week 1 win probabilities, reach history
+| Page | What it shows |
+|---|---|
+| `index.html` | This week: live scores, win probabilities and a scorecard grading the model on past weeks |
+| `season.html` | Season View: standings, power rankings, scoring trends, waivers and FAAB, trades, and the postseason bracket |
+| `weekly.html` | Weekly recap |
+| `alltime.html` | Dynasty rankings and champions across every season (MFL 2016–2019, Yahoo 2020–2021, Sleeper 2022 on) |
+| `user.html?username=<sleeper name>` | One manager's career profile, including playoff finishes |
+| `draft-report.html` | Post-draft report: projected Week 1 lineups with 80% intervals, win probabilities, reaches and position rankings |
+| `wrapped.html?manager=<sleeper name>` | 2025 Season Wrapped, a scrolling recap for each manager |
+| `draft.html` | Live draft board used on draft day (not in the nav) |
 
-## Draft Report
+`elements.html`, `left-sidebar.html`, `right-sidebar.html` and `no-sidebar.html` are leftovers from the HTML5 UP template and aren't linked anywhere.
 
-`draft-report.html` is built from a static JSON file, so it loads instantly and makes no API calls. Rebuild it with:
+## How it works
+
+- **Static site, no build step.** Everything served lives in `html5up-landed/`. Netlify publishes that folder (see `netlify.toml`), and every push to `main` updates the live site within a minute or two.
+- **Current seasons come straight from the Sleeper API** in the browser (`assets/js/league-data.js`). Sleeper needs no API key.
+- **Older seasons are frozen JSON.** MFL and Yahoo data were pulled once by the scripts in `data-extraction/` and saved to `html5up-landed/assets/data/`.
+- **Projections and win probabilities are precomputed** by Python scripts in `data-extraction/`, which write JSON into `html5up-landed/assets/data/`. A scheduled job keeps them current (next section).
+
+## How it updates each week
+
+Nobody has to do anything during the season. Four things keep the site current:
+
+1. **Every page load.** Scores, standings, matchups, rosters and transactions are fetched from Sleeper when someone opens a page, so they're as fresh as Sleeper is.
+2. **Thursday 13:00 UTC (9am Eastern), GitHub Actions.** `.github/workflows/weekly-snapshot.yml` runs `archive_projections.py` to save the latest Sleeper projections, then `week_report.py` to lock this week's projections, 80% intervals and win probabilities into `assets/data/weeks/<season>_w<week>.json`. That file is what the homepage's win probabilities and model scorecard read.
+3. **Tuesday 13:00 UTC, same job.** Runs `archive_projections.py` only, to record the final stat lines from the week just played.
+4. **Tuesday 00:00 UTC (Monday evening Eastern), Netlify.** The scheduled function `netlify/functions/refresh-h2h.mjs` recomputes the all-time head-to-head table and stores it in Netlify Blobs; `/api/h2h` serves it.
+
+When steps 2 or 3 change any data, the job commits it to `main` as `snapshot-bot`, and Netlify deploys that commit like any other push. GitHub often starts scheduled jobs several hours late (recent runs started between 21:00 and 23:00 UTC), which is still before Thursday's game. To run it by hand, go to **Actions → Weekly projections snapshot → Run workflow**; a manual run does both the archive and the weekly lock.
+
+Until Thursday's job runs, the homepage requests a snapshot for the current week that doesn't exist yet. The browser console shows a 404 for it, which is expected; the page just shows that week without win probabilities.
+
+## Repo map
+
+```
+html5up-landed/            the website (this is what gets deployed)
+  *.html                   one file per page
+  assets/js/               page logic; league-data.js holds the Sleeper calls and league ID
+  assets/css/              styles; main.css is the template, the others are per page
+  assets/data/             JSON the pages read (history, draft report, weekly snapshots)
+  assets/data/weeks/       one locked snapshot per week; don't edit by hand
+  netlify/functions/       head-to-head cache
+data-extraction/           Python scripts that pull data and write the JSON above
+  output/                  raw pulls and intermediate files
+  stan/                    Stan model of weekly scores pooled across leagues
+writeups/                  LaTeX writeups (and their PDFs) built from the analysis scripts
+.github/workflows/         the twice-weekly snapshot job
+```
+
+`FEATURES_ROADMAP.md` and `PREDICTIVE_MODELING_ROADMAP.md` list ideas that haven't been built yet, if you're looking for something to work on.
+
+## Running it locally
+
+You need git, Python 3 and a browser. No accounts or API keys.
+
+```bash
+git clone https://github.com/mikeion/sleeperleague-2025.git
+cd sleeperleague-2025/html5up-landed
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. Opening `index.html` straight from the file system won't work, because the pages load their JSON from absolute paths like `/assets/data/...`.
+
+If you want to try the Netlify functions too, install Node 20 and run `npm install && npx netlify dev` inside `html5up-landed/`. You don't need this for most changes.
+
+## Rebuilding the data
+
+The weekly scripts use only the Python standard library, so there's nothing to install:
 
 ```bash
 cd data-extraction
 python3 archive_projections.py   # Sleeper weekly projections + actuals, 2018 to now
 python3 draft_report.py          # writes html5up-landed/assets/data/draft_report.json
-python3 week_report.py           # locks this week's projections, intervals, and win probabilities
+python3 week_report.py           # locks this week's projections, intervals and win probabilities
 ```
 
-The homepage reads the weekly snapshots in `assets/data/weeks/` to show win probabilities next to live scores and to grade past weeks on the model scorecard. Snapshots are never rewritten once a week is played.
+The scheduled job already runs these, so you only need them locally if you're changing how they work.
 
-Run the archive Thursday morning each week so the pre-game projections are captured, and again Tuesday for the final stat lines. The intervals on the report come from the empirical distribution of RotoWire's misses in the archived seasons, by position and projection band, with starters simulated independently.
+The draft report's intervals come from the empirical distribution of RotoWire's projection misses in the archived seasons, by position and projection band, with starters simulated independently. Snapshots in `assets/data/weeks/` are never rewritten once a week is played, since the homepage scorecard grades the model against them.
 
-## 2025 Wrapped
+The Yahoo and MFL extractors need extra packages (`pip install -r requirements.txt`) and, for Yahoo, an OAuth login. See `data-extraction/README.md`. You shouldn't need to rerun them, because that history doesn't change.
 
-A scrollytelling experience with personalized stats for each manager:
+## Making a change
 
-- **Personal stats**: Record, peak/valley weeks, consistency score, luck index
-- **Rivalries**: Your nemesis (most losses against) and favorite opponent (most wins)
-- **League highlights**: Top 5 scores, biggest blowout, heartbreaker of the season
-- **Share card**: Copy a link to share your Wrapped with the league
+1. **Fork the repo** on GitHub (or, if Mike has added you as a collaborator, clone it and work on a branch).
+2. **Start from an up-to-date `main`.** The snapshot bot commits to `main` twice a week, so pull first: `git pull origin main`.
+3. **Make a branch:** `git checkout -b fix-standings-tiebreak` (any short name).
+4. **Check it in the browser** with the local server above. Open the browser console and make sure your change doesn't add errors on the pages you touched (the current-week 404 described above is normal). If you changed `assets/js/draft.js`, also run `node data-extraction/test_draft_model.js` (needs Node).
+5. **Commit and push**, then open a pull request against `main`. Say what changed and why, and add a screenshot for anything visual.
 
-Access via the "2025 Wrapped" button in the nav, or directly: `wrapped.html?manager=yourname`
+Merging to `main` deploys the live site right away, so Mike reviews each PR before merging.
 
-## Running it
+A few things to keep in mind:
 
-Just open `index.html` in a browser. No setup needed.
-
-For local development with Netlify Functions:
-```bash
-cd html5up-landed
-npx netlify dev
-```
-
-To use with your own league, update the league ID in `assets/js/league-data.js`.
+- The league ID for the current season is set in two places: `CURRENT_LEAGUE_ID` in `html5up-landed/assets/js/league-data.js` and `LEAGUE_ID` in `data-extraction/draft_report.py`. Change both when a new season starts, or to point the site at a different league.
+- Don't edit files in `assets/data/weeks/` by hand; they're the record the model gets graded against.
+- Don't commit credentials. `.gitignore` covers the Yahoo token cache and the usual secret files.
+- Commit messages: a short imperative summary line ("Fix the tiebreak in standings"), with more detail below it if needed.
 
 ## Built with
 
-- Sleeper API for the data
+- [Sleeper API](https://docs.sleeper.com/) for league data
 - Chart.js for graphs
-- GSAP ScrollTrigger for Wrapped animations
-- HTML5 UP template for the design
+- GSAP ScrollTrigger for the Wrapped animations
+- [Landed by HTML5 UP](https://html5up.net/landed) for the design (CC BY 3.0, see `html5up-landed/LICENSE.txt`)

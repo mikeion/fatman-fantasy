@@ -37,3 +37,6 @@ data-extraction/output/multileague/
 # LaTeX build artifacts
 *.aux
 __pycache__/
+
+# yahoofantasy CLI cache (holds OAuth tokens)
+.yahoofantasy
