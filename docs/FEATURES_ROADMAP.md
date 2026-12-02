@@ -14,7 +14,7 @@
 ### Phase 2: Dashboard Polish (Completed)
 - [x] Remove "Interesting Stats & Records" section
 - [x] Work in progress disclaimer
-- [x] Proper name formatting (Ryan instead of Thorp, Chris instead of Chris Attias, Mike instead of Mike Ion)
+- [x] Proper name formatting (first names instead of usernames or full names)
 - [x] Runner-up display for Yahoo seasons
 
 ## In Progress 🚧

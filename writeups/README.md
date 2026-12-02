@@ -1,10 +1,10 @@
 # Writeups
 
-Statistical writeups about our league: fourteen teams, half-PPR, head-to-head, running since 2016 (MyFantasyLeague 2016–19, Yahoo 2020–21, Sleeper since 2022). All four were written in September 2026 from data through 2025. The plain-language version of what they found is the site's [Findings](https://fatmanfantasy.netlify.app/findings.html) page. Most use the four Sleeper seasons, weeks 1–14, because only Sleeper keeps every pick, lineup and failed waiver bid.
+Statistical writeups about our league: fourteen teams, half-PPR, head-to-head, running since 2016 (MyFantasyLeague 2016–19, Yahoo 2020–21, Sleeper since 2022). Both were written in September 2026 from data through 2025. The plain-language version of what they found is the site's [Findings](https://fatmanfantasy.netlify.app/findings.html) page. Most use the four Sleeper seasons, weeks 1–14, because only Sleeper keeps every pick, lineup and failed waiver bid.
 
 ## Reading and rebuilding
 
-Each writeup is a `.pdf` with its `.tex` source beside it, and GitHub renders the PDFs in the browser. Two are generated: a script writes the `.tex` and runs `pdflatex` twice (you need the `plex-sans` LaTeX package). The other two are hand-written LaTeX with numbers copied from scripts' printed output; rebuild them with `pdflatex <name>.tex` here.
+Each writeup is a `.pdf` with its `.tex` source beside it, and GitHub renders the PDFs in the browser. `manager_ranks` is generated: `make_onepager.py` writes the `.tex` and runs `pdflatex` twice (you need the `plex-sans` LaTeX package). `good_manager` is hand-written LaTeX with numbers copied from scripts' printed output; rebuild it with `pdflatex good_manager.tex` here.
 
 The API caches the scripts read are gitignored, so on a fresh clone run these from `data-extraction/` in order (standard library only, public Sleeper API):
 
@@ -13,7 +13,6 @@ python3 season_skill.py      # matchups, rosters, transactions -> output/sleeper
 python3 draft_grades.py      # value of every pick -> output/draft_grades.json
 python3 predict_quality.py   # ridge model -> output/predict_quality.json
 python3 make_onepager.py     # writes and compiles manager_ranks.tex
-python3 manager_pages.py     # writes and compiles manager_detail.tex
 ```
 
 One gap: several of these read `output/sleeper/weekly_stats_byweek.json` (per-week points, 2022–2025), and no committed script writes it. `extend_draft_history.py` writes the same structure for 2016–18 and is the template.
@@ -25,13 +24,11 @@ Read `good_manager` first. It measures how much of a weekly score is persistent 
 | File | Question | Headline | Data | Rebuilt by |
 |---|---|---|---|---|
 | `good_manager` | How much of a weekly score is persistent manager quality, and does that depend on the league? | ICC 0.039 here pooled (median 0.110 season by season); median 0.294 across 252 public leagues | This league 2022–2025: 770 manager-weeks, 798 picks, 1,089 waiver auctions; 252 Sleeper leagues, 2025; MFL 2016–17 drafts | `variance_budget.py`, `crawl_leagues.py`, `multileague_icc.py`; hand-written |
-| `two_ways_to_lose` | Which of draft, acquisition and lineup explains wins, and where do two managers fall short? | Wins per SD: draft +1.19, lineup +0.54, waivers +0.33; R² = 0.378 | 56 manager-seasons, 2022–2025 | Partly traced, see below |
 | `manager_ranks` | How well do six measurable behaviours predict a season's wins? | 6% of variance out of sample, against a ceiling near 23% | 56 manager-seasons, 14 managers ranked | `predict_quality.py`, `make_onepager.py` |
-| `manager_detail` | Which picks and claims produced two managers' numbers? | Lists, no single estimate | Sleeper picks and FAAB claims, 2022–2025 | `manager_pages.py` |
 
 In `good_manager`, σ̂ = 22.4 points against τ̂ = 4.5 for this league. A manager 1 SD above average wins 55.7% of weeks here and 67.6% in the median public league; on a like-for-like single-season basis this league sits near the 15th percentile. Dropping each league's two lowest scorers moves the sample median from 0.294 to 0.164, and the median worst team scores 80% of its league average against 93% here, which the paper reads as disengagement. Early-round draft value correlates at r = 0.805 with the shrunken manager effect, yet draft scores do not carry across eras (r = −0.157, 95% CI [−0.67, +0.46]). The validation section reports a miss: the weekly model predicts a talent spread in season records 1.6 times what the records show.
 
-In `two_ways_to_lose`, waiver production has raw r = +0.01 with wins and partial r = +0.25 once draft value is held fixed, since a failed draft forces a manager onto the wire. It profiles `Gordonulus` (early-round bust rate 38%, league 16%) and `mikeion` (10.3 claims a season, league mean 30.3). Its points-per-FAAB-dollar column counts all points after a claim, started or not, while `manager_ranks` counts started weeks only, so they disagree (4.1 against 0.9 for the same manager). No single script produces it. The z-score table matches `manager_profile.py` exactly (its tracked output); the per-pick draft figures match `output/draft_grades.json` as `scouting_report.py` prints them; the claim win rate and price per claim match `faab_auctions.py`. The regression table is reproduced by least squares of wins on the standardized draft, lineup and waiver columns of `output/what_wins.json`, but no committed script fits it or the partial correlations.
+The draft, lineup and waiver numbers on the Findings page (wins per standard deviation: draft +1.19, lineup +0.54, waivers +0.33; R² = 0.378 over 56 manager-seasons, 2022–2025) came from a writeup that profiled two managers by name, removed from the repo on 2026-12-01 (it remains in git history). No single script produced them. The regression is reproduced by least squares of wins on the standardized draft, lineup and waiver columns of `output/what_wins.json`; waiver production has raw r = +0.01 with wins and partial r = +0.25 once draft value is held fixed, since a failed draft forces a manager onto the wire. They get rebuilt as a script in the January refresh.
 
 The early-bust numbers on the Findings page (26 of 36 early busts were injuries, 72%, 95% interval [56%, 84%]; early running backs, receivers and tight ends under 25 busting 23% of the time against 8% at 25–28) came from a one-page letter written to one manager, removed from the repo on 2026-12-01 (it remains in git history). Its numbers were typed into that script rather than computed, so they get rebuilt as a league-wide analysis in the January refresh.
 
@@ -69,7 +66,7 @@ Optimal lineup points = drafted starters + acquired starters + points left on th
 
 ### Forecast scoring and luck
 
-The homepage scorecard (`site/assets/js/dashboard.js`) grades locked forecasts by favorite's record, Brier score (coin flip 0.250), 80% band coverage and mean absolute error. The weekly dive adds log loss (coin flip 0.693), a Wilson interval on coverage, and a calibration table in bins of 0.1. Luck is actual minus expected wins (the sum of locked win probabilities), and actual wins against the all-play record (teams outscored each week, out of 13). The script asserts that luck sums to zero across the league and all-play wins sum to 91 a week. Its first result worth a look: through 2026 week 12 the 80% bands caught 124 of 168 team scores, 74% with a Wilson 95% interval of 67–80%, so the bands run narrow (`site/assets/data/dives/2026_w12.json`). `good_manager` gives the season version: points scored explain R² = 0.484 of wins, and adding points allowed gives 0.719. Expected wins inherit any miscalibration in the forecasts, and one season leaves few games per calibration bin. The dive also tags each top starter as drafted, waiver, free agent or trade, the draft/acquisition/lineup split applied weekly.
+The Forecasts page (`site/forecasts.html`, drawn by `site/assets/js/dive.js`) grades the locked forecasts by favorite's record, Brier score (coin flip 0.250), 80% band coverage and mean absolute error, with log loss (coin flip 0.693), a Wilson interval on coverage and a calibration table in bins of 0.1 in its notes. Luck is actual minus expected wins (the sum of locked win probabilities), and actual wins against the all-play record (teams outscored each week, out of 13). The script asserts that luck sums to zero across the league and all-play wins sum to 91 a week. Its first result worth a look: through 2026 week 12 the 80% bands caught 124 of 168 team scores, 74% with a Wilson 95% interval of 67–80%, so the bands run narrow (`site/assets/data/dives/2026_w12.json`). `good_manager` gives the season version: points scored explain R² = 0.484 of wins, and adding points allowed gives 0.719. Expected wins inherit any miscalibration in the forecasts, and one season leaves few games per calibration bin. The dive also tags each top starter as drafted, waiver, free agent or trade, the draft/acquisition/lineup split applied weekly.
 
 ## Proposals for future work
 
@@ -85,9 +82,9 @@ The age pattern above was chosen after looking at the data, and the letter it ca
 
 Shrink each manager's running mean toward the league mean with weight $n\tau^2/(n\tau^2+\sigma^2)$, using the 2022–2025 variance budget as the prior. That weight equals the Spearman-Brown reliability, 0.362 after a full season; reaching 0.80 takes about 99 weeks (`good_manager`). Publish it weekly with an interval, then add season-specific effects to separate roster from person.
 
-### Pin down the `two_ways_to_lose` pipeline (small)
+### Rebuild the draft, lineup and waiver analysis as a script (small)
 
-Write one script that prints every number in the writeup, starting from the matches above, and a writer for `weekly_stats_byweek.json`. Also compute the prose numbers in `make_onepager.py`, and rebuild the early-bust analysis as its own league-wide script.
+Write one script that fits wins on draft, lineup and waiver value from `output/what_wins.json` and prints every number the Findings page quotes, plus a writer for `weekly_stats_byweek.json`. Also compute the prose numbers in `make_onepager.py`, and rebuild the early-bust analysis as its own league-wide script.
 
 ### 2026 forecast retrospective (medium)
 

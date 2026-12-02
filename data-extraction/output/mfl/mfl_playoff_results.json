@@ -4,7 +4,7 @@
     "champion": "Colin",
     "runner_up": "Josh",
     "third_place": "Robb",
-    "sacko": "Sam Lester"
+    "sacko": "Sam"
   },
   {
     "year": 2017,
@@ -18,13 +18,13 @@
     "champion": "Ryan",
     "runner_up": "Josh",
     "third_place": null,
-    "sacko": "Trevor Barkas"
+    "sacko": "Trevor"
   },
   {
     "year": 2019,
     "champion": "Robb",
     "runner_up": "Chris",
     "third_place": null,
-    "sacko": "Trevor Barkas"
+    "sacko": "Trevor"
   }
 ]

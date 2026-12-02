@@ -55,8 +55,7 @@ for champ in champions_data:
     runner_up_name = champ['runner_up']
     # Handle special name mappings
     name_mapping = {
-        'Thorp': 'Ryan',
-        'Chris Attias': 'Chris'
+        'Thorp': 'Ryan'
     }
     runner_up_display = name_mapping.get(runner_up_name, runner_up_name)
     if runner_up_name in name_to_franchise:
@@ -147,8 +146,7 @@ for year, data in mfl_years.items():
                         runner_up_name = c['runner_up']
                         # Apply name mappings
                         name_mapping = {
-                            'Thorp': 'Ryan',
-                            'Chris Attias': 'Chris'
+                            'Thorp': 'Ryan'
                         }
                         runner_up_name = name_mapping.get(runner_up_name, runner_up_name)
                         if display_name == runner_up_name:
