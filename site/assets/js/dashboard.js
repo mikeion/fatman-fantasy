@@ -222,7 +222,7 @@ async function renderScorecard() {
 		tile(`${favWins}–${games - favWins}`, 'Favorites', `record of the projected favorite over ${games} games`) +
 		tile((brier / games).toFixed(3), 'Brier score', 'coin flips score 0.250, lower is better') +
 		tile(pct(covered / teamWeeks), '80% band coverage', `${covered} of ${teamWeeks} team-weeks landed inside`) +
-		tile(fmt1(absErr / teamWeeks), 'Median miss', 'average points between projection and actual');
+		tile(fmt1(absErr / teamWeeks), 'Average miss', 'average points between projection and actual');
 }
 
 document.addEventListener('DOMContentLoaded', () => { init().catch(e => {

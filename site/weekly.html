@@ -5,6 +5,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/dashboard.css" />
 		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
 		<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 	</head>
@@ -45,6 +46,9 @@
 							<p style="text-align: center;">Loading weekly recap...</p>
 						</section>
 
+						<!-- Weekly deep dive: built by data-extraction/weekly_dive.py, drawn by assets/js/weekly-dive.js -->
+						<section id="dive"></section>
+
 					</div>
 				</div>
 
@@ -67,6 +71,7 @@
 		<script src="assets/js/util.js"></script>
 		<script src="assets/js/main.js"></script>
 		<script src="assets/js/league-data.js"></script>
+		<script src="assets/js/weekly-dive.js"></script>
 		<script>
 			document.addEventListener('DOMContentLoaded', () => {
 				renderWeeklyRecap();

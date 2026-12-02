@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""Build the weekly deep dive: forecast grading, luck, playoff odds and top players.
+
+Run from data-extraction/:
+
+  python3 weekly_dive.py             the latest week with final scores
+  python3 weekly_dive.py --week 7    one week
+  python3 weekly_dive.py --all       every scored week of the season
+
+Writes site/assets/data/dives/{season}_w{week:02d}.json and dives/index.json,
+which weekly.html reads.
+
+Everything comes from the current Sleeper season. The only older data is the
+2024-2025 projection residuals the playoff simulation borrows from
+draft_report.py, so its spread matches the Thursday snapshots.
+
+Dives are not locked the way snapshots are: rerunning a week picks up stat
+corrections. Playoff odds are the exception. They need rosters and projections
+as they stand now, so they are only computed for the latest scored week, and
+rerunning an older week keeps whatever odds its file already has.
+
+Every build checks its own arithmetic and stops if a check fails: league-wide
+luck sums to zero, all-play wins sum to n(n-1)/2 each week, each team's
+starters add up to its score, and playoff probabilities sum to the number of
+playoff spots.
+"""
+import argparse
+import collections
+import datetime
+import itertools
+import json
+import math
+import random
+import statistics
+import sys
+from pathlib import Path
+
+from draft_report import LEAGUE_ID, NAMES, SIMS, fetch, load_residuals, projections, simulate
+
+HERE = Path(__file__).parent
+DATA = HERE.parent / "site" / "assets" / "data"
+SNAPSHOTS = DATA / "weeks"
+DIVES = DATA / "dives"
+ARCHIVE = HERE / "output" / "sleeper" / "projections"
+API = "https://api.sleeper.app/v1"
+TOP_N = 3
+CLIP = 0.001          # log loss clips probabilities to [CLIP, 1 - CLIP]
+PICKUPS = {"waiver", "free_agent"}
+FLEX_ELIGIBLE = {"FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
+                 "SUPER_FLEX": {"QB", "RB", "WR", "TE"}, "IDP_FLEX": {"DL", "LB", "DB"}}
+
+
+def say(msg):
+    print(msg, file=sys.stderr)
+
+
+# ---------------------------------------------------------------- season data
+
+class Season:
+    """Everything the dive needs from Sleeper, fetched once per run."""
+
+    def __init__(self):
+        self.state = fetch(f"{API}/state/nfl")
+        self.league = fetch(f"{API}/league/{LEAGUE_ID}")
+        self.season = self.league["season"]
+        settings = self.league["settings"]
+        self.reg_weeks = settings["playoff_week_start"] - 1
+        self.playoff_teams = settings["playoff_teams"]
+        self.slots = [s for s in self.league["roster_positions"] if s != "BN"]
+        last = max(self.reg_weeks, int(self.state["week"]))
+        self.matchups = {w: fetch(f"{API}/league/{LEAGUE_ID}/matchups/{w}") for w in range(1, last + 1)}
+        self.transactions = [t for w in range(1, last + 1)
+                             for t in fetch(f"{API}/league/{LEAGUE_ID}/transactions/{w}") if t["status"] == "complete"]
+        self.rosters = {r["roster_id"]: r for r in fetch(f"{API}/league/{LEAGUE_ID}/rosters")}
+        users = {u["user_id"]: u for u in fetch(f"{API}/league/{LEAGUE_ID}/users")}
+        picks = fetch(f"{API}/draft/{self.league['draft_id']}/picks")
+        self.players = fetch(f"{API}/players/nfl")
+
+        self.managers = {}
+        for rid, r in self.rosters.items():
+            u = users.get(r["owner_id"]) or {}
+            uname = (u.get("display_name") or "unknown").lower()
+            self.managers[rid] = {
+                "username": uname, "name": NAMES.get(uname, u.get("display_name") or "Unknown"),
+                "team": (u.get("metadata") or {}).get("team_name") or u.get("display_name"),
+                "avatar": f"https://sleepercdn.com/avatars/thumbs/{u['avatar']}" if u.get("avatar") else None}
+
+        self.drafted = {p["player_id"]: {"roster_id": p["roster_id"], "round": p["round"], "pick": p["pick_no"]}
+                        for p in picks}
+        self.adds = collections.defaultdict(list)
+        for t in self.transactions:
+            for pid, rid in (t.get("adds") or {}).items():
+                bid = (t.get("settings") or {}).get("waiver_bid") if t["type"] == "waiver" else None
+                self.adds[(pid, rid)].append((t["leg"], t["status_updated"], t["type"], bid))
+
+        archive = ARCHIVE / f"{self.season}.json"
+        self.archive = json.loads(archive.read_text())["rows"] if archive.exists() else {}
+        self.snapshots = {}
+        for path in SNAPSHOTS.glob(f"{self.season}_w*.json"):
+            snap = json.loads(path.read_text())
+            self.snapshots[snap["week"]] = snap
+
+        # points and opponents per scored week
+        self.points, self.opponent = {}, {}
+        for w, ms in self.matchups.items():
+            playing = [m for m in ms if m.get("matchup_id")]
+            if len(playing) < 2 or any(not m.get("points") for m in playing):
+                continue
+            self.points[w] = {m["roster_id"]: m["points"] for m in playing}
+            pairs = collections.defaultdict(list)
+            for m in playing:
+                pairs[m["matchup_id"]].append(m["roster_id"])
+            self.opponent[w] = {}
+            for a, b in (p for p in pairs.values() if len(p) == 2):
+                self.opponent[w][a], self.opponent[w][b] = b, a
+        self.scored = sorted(self.points)
+
+    def username(self, rid):
+        return self.managers[rid]["username"]
+
+    def position(self, pid):
+        return (self.players.get(pid) or {}).get("position") or ("DEF" if pid.isalpha() else "?")
+
+    def player_name(self, pid):
+        p = self.players.get(pid) or {}
+        return p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip() or pid
+
+    def acquisition(self, pid, rid, week):
+        """How roster rid came to have pid in a given week: its latest add on or before that week, else the draft."""
+        adds = [a for a in self.adds.get((pid, rid), []) if a[0] <= week]
+        if adds:
+            leg, _ts, how, bid = max(adds)
+            return {"how": how, "week": leg, "bid": bid}
+        d = self.drafted.get(pid)
+        if d and d["roster_id"] == rid:
+            return {"how": "drafted", "round": d["round"], "pick": d["pick"]}
+        return {"how": "other"}
+
+    def projection(self, pid, rid, week):
+        """The Thursday projection of record from the snapshot, else the archived pre-game projection."""
+        snap = self.snapshots.get(week)
+        if snap:
+            for m in snap["managers"]:
+                if m["roster_id"] == rid:
+                    for p in m["starters"] + m.get("bench", []):
+                        if p["id"] == pid:
+                            return p["proj"]
+        row = self.archive.get(f"{pid}_{week}")
+        return row.get("proj_pts") if row else None
+
+
+# ---------------------------------------------------------------- lineups
+
+def optimal_lineup(pids, position, points, slots):
+    """Highest-scoring legal lineup. Single-position slots take the top players at
+    that position (any optimum can be rearranged to do so); the flex slots are then
+    searched exhaustively over the best remaining candidates."""
+    pool = sorted((p for p in pids if points.get(p) is not None), key=lambda p: -points[p])
+    used, lineup = set(), []
+    for slot in slots:
+        if slot in FLEX_ELIGIBLE:
+            continue
+        pick = next((p for p in pool if p not in used and position(p) == slot), None)
+        if pick:
+            used.add(pick); lineup.append((pick, slot))
+    flex = [s for s in slots if s in FLEX_ELIGIBLE]
+    cands = [p for p in pool if p not in used and any(position(p) in FLEX_ELIGIBLE[s] for s in flex)][:len(flex) + 4]
+    best, best_total = [], -1.0
+    for combo in itertools.permutations(cands + [None] * len(flex), len(flex)):
+        if any(p is not None and position(p) not in FLEX_ELIGIBLE[s] for p, s in zip(combo, flex)):
+            continue
+        if len({p for p in combo if p}) != sum(1 for p in combo if p):
+            continue
+        total = sum(points[p] for p in combo if p)
+        if total > best_total:
+            best, best_total = [(p, s) for p, s in zip(combo, flex) if p], total
+    return lineup + best
+
+
+# ---------------------------------------------------------------- sections
+
+def wilson(k, n, z=1.96):
+    if not n:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(c - h, 3), round(c + h, 3)]
+
+
+def grade(S, weeks):
+    """Score the locked snapshots for the given weeks. Same definitions as the homepage scorecard."""
+    games, fav_wins, brier, logloss, team_weeks, covered, abs_err = 0, 0, 0.0, 0.0, 0, 0, 0.0
+    bins = [[0, 0, 0.0] for _ in range(5)]          # favorite probability 0.5-0.6 ... 0.9-1.0: n, wins, sum p
+    rows = []
+    for w in weeks:
+        snap, pts = S.snapshots.get(w), S.points.get(w)
+        if not snap or not pts:
+            continue
+        for m in snap["managers"]:
+            if m["roster_id"] in pts:
+                team_weeks += 1
+                covered += m["p10"] <= pts[m["roster_id"]] <= m["p90"]
+                abs_err += abs(pts[m["roster_id"]] - m["p50"])
+        by_user = {m["username"]: m for m in snap["managers"]}
+        for g in snap["matchups"]:
+            a, b = by_user.get(g["a"]), by_user.get(g["b"])
+            if not a or not b or a["roster_id"] not in pts or b["roster_id"] not in pts:
+                continue
+            pa_, pb_ = pts[a["roster_id"]], pts[b["roster_id"]]
+            a_won = 1 if pa_ > pb_ else 0
+            p = g["p_a"]
+            fav_won = (p >= 0.5) == (a_won == 1)
+            q = min(max(p, CLIP), 1 - CLIP)
+            games += 1
+            fav_wins += fav_won
+            brier += (p - a_won) ** 2
+            logloss -= math.log(q if a_won else 1 - q)
+            fp = max(p, 1 - p)
+            i = min(int((fp - 0.5) * 10), 4)
+            bins[i][0] += 1; bins[i][1] += fav_won; bins[i][2] += fp
+            rows.append({"week": w, "a": g["a"], "b": g["b"], "p_a": p, "pts_a": round(pa_, 2), "pts_b": round(pb_, 2),
+                         "margin_p10": g["margin_p10"], "margin_p90": g["margin_p90"], "upset": not fav_won})
+    if not games:
+        return None
+    return {
+        "games": games, "favorite_wins": fav_wins, "brier": round(brier / games, 4),
+        "log_loss": round(logloss / games, 4), "team_weeks": team_weeks, "covered": covered,
+        "coverage": round(covered / team_weeks, 3), "coverage_ci": wilson(covered, team_weeks),
+        "mean_abs_error": round(abs_err / team_weeks, 2),
+        "calibration": [{"lo": 0.5 + i / 10, "hi": 0.6 + i / 10, "n": n, "wins": k,
+                         "mean_p": round(s / n, 3) if n else None} for i, (n, k, s) in enumerate(bins)],
+        "matchups": rows}
+
+
+def luck(S, through):
+    """Season-to-date record against two baselines: the locked forecasts and the all-play record."""
+    weeks = [w for w in S.scored if w <= min(through, S.reg_weeks)]
+    rows = {rid: collections.Counter() for rid in S.managers}
+    games = 0
+    for w in weeks:
+        pts, opp = S.points[w], S.opponent[w]
+        snap = S.snapshots.get(w)
+        win_prob = {m["roster_id"]: m.get("win_prob") for m in snap["managers"]} if snap else {}
+        allplay_total = 0.0
+        for rid, score in pts.items():
+            r = rows[rid]
+            others = [x for x in pts if x != rid]
+            ap = sum(1.0 if score > pts[x] else 0.5 if score == pts[x] else 0.0 for x in others)
+            allplay_total += ap
+            r["ap_w"] += ap; r["ap_l"] += len(others) - ap; r["ap_x"] += ap / len(others)
+            r["pf"] += score
+            if rid not in opp:
+                continue
+            o = opp[rid]
+            res = 1.0 if score > pts[o] else 0.5 if score == pts[o] else 0.0
+            r["w"] += res == 1.0; r["l"] += res == 0.0; r["t"] += res == 0.5
+            r["pa"] += pts[o]
+            if win_prob.get(rid) is not None and win_prob.get(o) is not None:
+                r["xw"] += win_prob[rid]; r["w_fc"] += res; r["fc_weeks"] += 1
+        n = len(pts)
+        assert abs(allplay_total - n * (n - 1) / 2) < 1e-9, f"week {w}: all-play wins {allplay_total} != {n * (n - 1) / 2}"
+        games += len(opp) // 2
+    out = []
+    for rid, r in rows.items():
+        out.append({"username": S.username(rid), "wins": int(r["w"]), "losses": int(r["l"]), "ties": int(r["t"]),
+                    "expected_wins": round(r["xw"], 2), "forecast_weeks": int(r["fc_weeks"]),
+                    "luck_vs_forecast": round(r["w_fc"] - r["xw"], 2),
+                    "allplay_wins": r["ap_w"], "allplay_losses": r["ap_l"],
+                    "allplay_expected_wins": round(r["ap_x"], 2), "luck_vs_allplay": round(r["w"] + 0.5 * r["t"] - r["ap_x"], 2),
+                    "points_for": round(r["pf"], 2), "points_against": round(r["pa"], 2)})
+    for key, rank in (("points_for", "pf_rank"), ("points_against", "pa_rank")):
+        for i, row in enumerate(sorted(out, key=lambda x: -x[key]), 1):
+            row[rank] = i
+    total_fc = sum(r["w_fc"] - r["xw"] for r in rows.values())
+    total_ap = sum(r["w"] + 0.5 * r["t"] - r["ap_x"] for r in rows.values())
+    # snapshots round each side's win probability to 3 decimals, so a game's two sides can sum to 1 +/- 0.001
+    assert abs(total_fc) < 0.001 * games + 1e-9, f"luck vs forecast sums to {total_fc}, not 0"
+    assert abs(total_ap) < 1e-6, f"luck vs all-play sums to {total_ap}, not 0"
+    return {"weeks": weeks, "games": games, "teams": sorted(out, key=lambda x: x["luck_vs_forecast"])}
+
+
+def playoff_odds(S, after_week, standings):
+    """Simulate the rest of the regular season from current rosters and Sleeper's projections."""
+    remaining = [w for w in range(after_week + 1, S.reg_weeks + 1)]
+    rng = random.Random(S.season + str(after_week))
+    residuals = load_residuals()
+    position = S.position
+    team_sims = {}
+    for w in remaining:
+        proj = projections(S.season, w)
+        for rid, roster in S.rosters.items():
+            pids = roster.get("players") or []
+            pts = {pid: (proj.get(pid) or {}).get("pts_half_ppr") or 0.0 for pid in pids}
+            lineup = optimal_lineup(pids, position, pts, S.slots)
+            positions = {pid: position(pid) for pid, _ in lineup}
+            team_sims[(w, rid)] = simulate(lineup, positions, pts, residuals, rng)
+    schedule = []
+    for w in remaining:
+        seen = set()
+        for m in S.matchups[w]:
+            if m.get("matchup_id") and m["matchup_id"] not in seen:
+                pair = [x["roster_id"] for x in S.matchups[w] if x.get("matchup_id") == m["matchup_id"]]
+                if len(pair) == 2:
+                    schedule.append((w, *pair)); seen.add(m["matchup_id"])
+    by_user = {row["username"]: row for row in standings}
+    rids = list(S.managers)
+    base_w = {rid: by_user[S.username(rid)]["wins"] + 0.5 * by_user[S.username(rid)]["ties"] for rid in rids}
+    base_pf = {rid: by_user[S.username(rid)]["points_for"] for rid in rids}
+    seeds = {rid: [0] * S.playoff_teams for rid in rids}
+    final_wins = {rid: [] for rid in rids}
+    for i in range(SIMS):
+        wins, pf = dict(base_w), dict(base_pf)
+        for w, a, b in schedule:
+            sa, sb = team_sims[(w, a)][i], team_sims[(w, b)][i]
+            wins[a if sa > sb else b] += 1
+            pf[a] += sa; pf[b] += sb
+        order = sorted(rids, key=lambda r: (-wins[r], -pf[r]))
+        for seed, rid in enumerate(order[:S.playoff_teams]):
+            seeds[rid][seed] += 1
+        for rid in rids:
+            final_wins[rid].append(wins[rid])
+    teams = []
+    for rid in rids:
+        made = sum(seeds[rid])
+        teams.append({"username": S.username(rid), "p_playoffs": round(made / SIMS, 4),
+                      "seed_probs": [round(c / SIMS, 4) for c in seeds[rid]],
+                      "median_wins": statistics.median(final_wins[rid]),
+                      "record_now": f"{by_user[S.username(rid)]['wins']}-{by_user[S.username(rid)]['losses']}"
+                                    + (f"-{by_user[S.username(rid)]['ties']}" if by_user[S.username(rid)]["ties"] else "")})
+    total = sum(t["p_playoffs"] for t in teams)
+    assert abs(total - S.playoff_teams) < 0.01, f"playoff probabilities sum to {total}, not {S.playoff_teams}"
+    for k in range(S.playoff_teams):
+        col = sum(t["seed_probs"][k] for t in teams)
+        assert abs(col - 1) < 0.01, f"seed {k + 1} probabilities sum to {col}, not 1"
+    return {"after_week": after_week, "remaining_weeks": remaining, "sims": SIMS,
+            "playoff_teams": S.playoff_teams, "tiebreak": "wins, then points for",
+            "teams": sorted(teams, key=lambda t: (-t["p_playoffs"], -t["seed_probs"][0]))}
+
+
+def player_row(S, pid, rid, week, pts):
+    proj = S.projection(pid, rid, week)
+    row = S.archive.get(f"{pid}_{week}") or {}
+    return {"id": pid, "name": S.player_name(pid), "pos": S.position(pid),
+            "nfl": row.get("team") or (S.players.get(pid) or {}).get("team"),
+            "pts": round(pts, 2), "proj": None if proj is None else round(proj, 2),
+            "vs_proj": None if proj is None else round(pts - proj, 2), "acq": S.acquisition(pid, rid, week)}
+
+
+def players(S, week):
+    """Top starters per team this week and season to date, with how each was acquired."""
+    teams, pickups = [], []
+    for m in S.matchups[week]:
+        if not m.get("matchup_id"):
+            continue
+        rid, pp = m["roster_id"], m.get("players_points") or {}
+        starters = [p for p in m["starters"] if p and p != "0"]
+        starter_sum = sum(m.get("starters_points") or [])
+        assert abs(starter_sum - m["points"]) < 0.02, \
+            f"week {week} roster {rid}: starters sum to {starter_sum}, score is {m['points']}"
+        best = optimal_lineup(m.get("players") or [], S.position, pp, S.slots)
+        optimal = sum(pp[p] for p, _ in best)
+        rows = [player_row(S, p, rid, week, pp.get(p, 0.0)) for p in starters]
+        rows.sort(key=lambda r: -r["pts"])
+        teams.append({"username": S.username(rid), "score": round(m["points"], 2), "optimal": round(optimal, 2),
+                      "bench_points": round(max(optimal - m["points"], 0.0), 2), "top": rows[:TOP_N]})
+        pickups += [dict(r, username=S.username(rid)) for r in rows if r["acq"]["how"] in PICKUPS]
+
+    season = collections.defaultdict(lambda: collections.defaultdict(lambda: {"pts": 0.0, "starts": 0, "last": 0}))
+    bench_total = collections.Counter()
+    for w in S.scored:
+        if w > week:
+            continue
+        for m in S.matchups[w]:
+            if not m.get("matchup_id"):
+                continue
+            pp = m.get("players_points") or {}
+            for p in m["starters"]:
+                if p and p != "0":
+                    s = season[m["roster_id"]][p]
+                    s["pts"] += pp.get(p, 0.0); s["starts"] += 1; s["last"] = w
+            best = optimal_lineup(m.get("players") or [], S.position, pp, S.slots)
+            bench_total[m["roster_id"]] += max(sum(pp[p] for p, _ in best) - m["points"], 0.0)
+    season_teams, all_pickups = [], []
+    for rid, by_pid in season.items():
+        rows = []
+        for pid, s in by_pid.items():
+            acq = S.acquisition(pid, rid, s["last"])
+            rows.append({"id": pid, "name": S.player_name(pid), "pos": S.position(pid), "pts": round(s["pts"], 2),
+                         "starts": s["starts"], "acq": acq})
+        rows.sort(key=lambda r: -r["pts"])
+        picks = [r for r in rows if r["acq"]["how"] in PICKUPS]
+        all_pickups += [dict(r, username=S.username(rid)) for r in picks]
+        season_teams.append({"username": S.username(rid), "top": rows[:TOP_N], "best_pickup": picks[0] if picks else None,
+                             "bench_points": round(bench_total[rid], 2)})
+    all_pickups.sort(key=lambda r: -r["pts"])
+    return {"week": {"teams": sorted(teams, key=lambda t: -t["score"]),
+                     "pickup_of_week": max(pickups, key=lambda r: r["pts"]) if pickups else None},
+            "season": {"teams": sorted(season_teams, key=lambda t: t["username"]), "best_pickups": all_pickups[:10]}}
+
+
+# ---------------------------------------------------------------- build
+
+def build(S, week, with_odds):
+    path = DIVES / f"{S.season}_w{week:02d}.json"
+    lk = luck(S, week)
+    odds = None
+    if with_odds and week < S.reg_weeks:
+        odds = playoff_odds(S, week, lk["teams"])
+    elif path.exists():
+        odds = json.loads(path.read_text()).get("playoff_odds")
+    dive = {"generated": datetime.datetime.now().isoformat(timespec="minutes"),
+            "season": S.season, "week": week, "league": S.league["name"],
+            "regular_season_weeks": S.reg_weeks, "playoff_teams": S.playoff_teams,
+            "managers": {m["username"]: m for m in S.managers.values()},
+            "grading": {"week": grade(S, [week]), "season": grade(S, [w for w in S.scored if w <= week])},
+            "luck": lk, "playoff_odds": odds, "players": players(S, week)}
+    DIVES.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(dive, separators=(",", ":")))
+    season = dive["grading"]["season"]
+    say(f"week {week}: {lk['games']} games graded to date, Brier {season['brier'] if season else '-'}, "
+        f"playoff odds {'computed' if odds and with_odds else 'kept' if odds else 'none'} -> {path.name}")
+
+
+def check_max_points(S, week):
+    """Compare our best-lineup totals with Sleeper's own season max points (ppts).
+
+    Ours is the best legal lineup from each team's end-of-week roster. Through
+    2026 week 12 it matched Sleeper exactly for 9 of 14 teams and ran 3.8-6.5
+    points higher (under 0.5%) for the other 5. Sleeper's rule for those is
+    undocumented: neither a greedy flex fill nor excluding late pickups
+    reproduces it. A much larger gap would mean something broke."""
+    worst, matched = 0.0, 0
+    for rid, r in S.rosters.items():
+        s = r.get("settings") or {}
+        if "ppts" not in s:
+            return
+        sleeper = s["ppts"] + s.get("ppts_decimal", 0) / 100
+        ours = 0.0
+        for w in S.scored:
+            if w > min(week, S.reg_weeks):
+                continue
+            m = next(x for x in S.matchups[w] if x["roster_id"] == rid)
+            pp = m.get("players_points") or {}
+            ours += sum(pp[p] for p, _ in optimal_lineup(m.get("players") or [], S.position, pp, S.slots))
+        worst = max(worst, abs(ours - sleeper))
+        matched += abs(ours - sleeper) < 0.05
+    say(f"max-points check: matches Sleeper's ppts for {matched} of {len(S.rosters)} teams; largest gap {worst:.2f}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--week", type=int)
+    ap.add_argument("--all", action="store_true")
+    args = ap.parse_args()
+    S = Season()
+    if not S.scored:
+        say("no scored weeks yet"); return
+    latest = S.scored[-1]
+    weeks = S.scored if args.all else [args.week or latest]
+    for w in weeks:
+        if w not in S.points:
+            say(f"week {w} has no final scores yet"); continue
+        build(S, w, with_odds=(w == latest))
+    check_max_points(S, latest)
+    index = sorted(int(p.stem.split("_w")[1]) for p in DIVES.glob(f"{S.season}_w*.json"))
+    (DIVES / "index.json").write_text(json.dumps({"season": S.season, "weeks": index, "latest": index[-1]}))
+
+
+if __name__ == "__main__":
+    main()
