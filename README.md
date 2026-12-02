@@ -86,6 +86,7 @@ python3 archive_projections.py   # Sleeper weekly projections + actuals, 2018 to
 python3 draft_report.py          # writes site/assets/data/draft_report.json
 python3 week_report.py           # locks this week's projections, intervals and win probabilities
 python3 weekly_dive.py           # analysis for the last scored week (--week N for one week, --all for the season)
+python3 weekly_dive.py --league <past league id> --out <scratch dir> --all   # dry run on a past season; --week N --odds for odds as of week N
 ```
 
 The scheduled job already runs these, so you only need them locally if you're changing how they work.

@@ -253,29 +253,39 @@
 		try { d = await dive(week); } catch (e) { el.innerHTML = ''; return; }
 		if (d) nTeams = Object.keys(d.managers).length;
 		if (!d) { el.innerHTML = `<p class="note">No breakdown for week ${esc(week)} yet. Each one is built on the Tuesday after the week is played.</p>`; return; }
-		el.innerHTML = `<header class="dive-head"><h2>Week ${d.week} in detail</h2></header>` + weekForecasts(d) + weekPlayers(d);
+		const round = { 1: 'playoffs, round 1', 2: 'playoff semifinals', 3: 'championship week' }[d.playoff_round];
+		el.innerHTML = `<header class="dive-head"><h2>Week ${d.week} in detail${round ? ` <small>(${round})</small>` : ''}</h2></header>` + weekForecasts(d) + weekPlayers(d);
 	}
 
 	// ------------------------------------------------------------ season page (season.html)
 
+	// Once a stage has been played, its "probability" is a fact: show In/Out, Won/Lost or the real seed, not 99%+.
+	const settledStages = (O, d) => ({ playoffs: O.after_week >= d.regular_season_weeks, round1: O.after_week >= d.regular_season_weeks + 1, final: O.after_week >= d.regular_season_weeks + 2 });
+	const stage = (p, settled, yes, no) => (settled ? (p >= 1 ? yes : no) : pctSmall(p));
+	// knocked out of the bracket by a round already played
+	const eliminated = (t, st) => (st.round1 && t.p_semis < 1) || (st.final && t.p_final < 1);
+
 	function seasonOdds(d) {
 		const O = d.playoff_odds;
-		if (!O) return section('dive-odds', 'Playoff odds', '', '<p class="note">Odds are computed each Tuesday from the latest scores.</p>', '');
+		if (!O) return section('dive-odds', 'Playoff and title odds', '', d.champion
+			? `<p class="note">The season is over: ${who(d, d.champion)} won the title.</p>`
+			: '<p class="note">Odds are computed each Tuesday from the latest scores.</p>', '');
 		const title = O.title_odds;
-		const bubble = O.teams.filter((t) => t.p_playoffs > 0.05 && t.p_playoffs < 0.95);
+		const st = settledStages(O, d);
+		const bubble = st.playoffs ? [] : O.teams.filter((t) => t.p_playoffs > 0.05 && t.p_playoffs < 0.95);
 		const fav = title ? [...O.teams].sort((a, b) => b.p_title - a.p_title)[0] : null;
 		const takeaway = (bubble.length ? `On the bubble: ${bubble.map((t) => `${who(d, t.username)} ${pct(t.p_playoffs)}`).join(', ')}. ` : '') +
 			(fav ? `Title favorite: ${who(d, fav.username)} at ${pct(fav.p_title)}.` : '');
-		const likely = (t) => { const r = roundRow(t.seed_probs), k = r.indexOf(Math.max(...r)); return t.p_playoffs > 0 ? `${ordinal(k + 1)} (${r[k]}%)` : '—'; };
+		const likely = (t) => { const r = roundRow(t.seed_probs), k = r.indexOf(Math.max(...r)); return t.p_playoffs <= 0 ? '—' : st.playoffs ? ordinal(k + 1) : `${ordinal(k + 1)} (${r[k]}%)`; };
 		const rows = O.teams.map((t) => `<tr><td><a href="user.html?username=${encodeURIComponent(t.username)}">${who(d, t.username)}</a></td><td>${esc(t.record_now)}</td>` +
-			`<td><span class="bar" style="--p:${t.p_playoffs}"></span>${pctSmall(t.p_playoffs)}</td><td>${likely(t)}</td>` +
-			(title ? `<td>${pctSmall(t.p_semis)}</td><td>${pctSmall(t.p_final)}</td><td><strong>${pctSmall(t.p_title)}</strong></td>` : '') + '</tr>').join('');
-		const seeds = '<details class="seeds"><summary>Chance of each seed</summary><div class="table-wrapper"><table class="dive-table odds"><thead><tr><th>Manager</th>' +
+			`<td><span class="bar" style="--p:${t.p_playoffs}"></span>${stage(t.p_playoffs, st.playoffs, 'In', 'Out')}</td><td>${likely(t)}</td>` +
+			(title ? `<td>${t.p_playoffs > 0 ? stage(t.p_semis, st.round1, 'Won', 'Lost') : '—'}</td><td>${t.p_playoffs > 0 ? (eliminated(t, st) ? 'Out' : stage(t.p_final, st.final, 'In', 'Out')) : '—'}</td><td><strong>${t.p_playoffs > 0 && eliminated(t, st) ? 'Out' : t.p_playoffs > 0 || !st.playoffs ? pctSmall(t.p_title) : '—'}</strong></td>` : '') + '</tr>').join('');
+		const seeds = st.playoffs ? '' : '<details class="seeds"><summary>Chance of each seed</summary><div class="table-wrapper"><table class="dive-table odds"><thead><tr><th>Manager</th>' +
 			O.teams[0].seed_probs.map((_, i) => `<th>${ordinal(i + 1)}</th>`).join('') + '</tr></thead><tbody>' +
 			O.teams.filter((t) => t.p_playoffs > 0).map((t) => `<tr><td>${who(d, t.username)}</td>` +
 				roundRow(t.seed_probs).map((v, i) => `<td class="seed" style="--p:${t.seed_probs[i]}">${v ? v + '%' : ''}</td>`).join('') + '</tr>').join('') +
 			'</tbody></table></div><p class="note">Each row is rounded so it adds up to that team\'s playoff chance; a blank cell is under 1%.</p></details>';
-		const body = `<p class="note">As of week ${O.after_week}.</p><div class="table-wrapper"><table class="dive-table"><thead><tr><th>Manager</th><th>Record</th><th>Make playoffs</th><th>Most likely seed</th>` +
+		const body = `<p class="note">As of week ${O.after_week}.</p><div class="table-wrapper"><table class="dive-table"><thead><tr><th>Manager</th><th>Record</th><th>Make playoffs</th><th>${st.playoffs ? 'Seed' : 'Most likely seed'}</th>` +
 			(title ? '<th>Win round 1</th><th>Reach final</th><th>Win title</th>' : '') + `</tr></thead><tbody>${rows}</tbody></table></div>` + seeds;
 		const math = `<p>The rest of the regular season (weeks ${O.remaining_weeks.join(', ') || 'none'})` + (title ? ` and the playoff bracket (weeks ${O.playoff_weeks.join(', ')})` : '') +
 			` are simulated ${O.sims.toLocaleString()} times. Each team starts its best legal lineup by Sleeper's current projections for that week, and each starter scores his projection plus a miss drawn from the 2024–2025 projection errors, the same draws behind the weekly win probabilities. Standings are ranked by ${esc(O.tiebreak)}, which reproduces Sleeper's current bracket exactly. The bracket is Sleeper's: 1v8, 4v5, 3v6, 2v7, then the winners of 1v8 and 4v5 meet, as do the winners of 3v6 and 2v7.</p>` +
@@ -385,6 +395,9 @@
 	// ------------------------------------------------------------ forecasts page (forecasts.html)
 
 	function fcThisWeek(d, r) {
+		if (d.champion) {
+			return section('dive-this-week', 'This week', '', `<p class="note">The season is over: ${who(d, d.champion)} won the title. The next forecasts come with next season's draft.</p>`, '');
+		}
 		if (!r || r.season !== d.season || r.week <= d.week) {
 			return section('dive-this-week', `Week ${d.week + 1}`, '', `<p class="note">Week ${d.week + 1}'s forecasts lock Thursday morning, before the first kickoff. Until then, week ${d.week}'s results against its forecast are on <a href="weekly.html">Recaps</a>.</p>`, '');
 		}
@@ -453,6 +466,7 @@
 		const next = r && r.season === d.season && r.week > d.week ? r.managers.find((m) => m.username === username) : null;
 		const standing = [...d.luck.teams].sort((a, b) => (b.wins + 0.5 * b.ties - a.wins - 0.5 * a.ties) || (b.points_for - a.points_for)).findIndex((t) => t.username === username) + 1;
 		const seed = O && O.p_playoffs > 0 ? roundRow(O.seed_probs).indexOf(Math.max(...roundRow(O.seed_probs))) + 1 : null;
+		const st = O ? settledStages(d.playoff_odds, d) : null;
 		const bp = S.best_pickup;
 
 		// What happened: results only, apart from the two luck-vs-forecast numbers, which are marked.
@@ -474,8 +488,12 @@
 
 		// What will happen: forecasts only.
 		const outlook = '<div class="scorecard">' +
-			(O ? tile(pctSmall(O.p_playoffs), 'Make playoffs', seed ? `most likely the ${ordinal(seed)} seed` : 'out in every simulation') : '') +
-			(O && d.playoff_odds.title_odds ? tile(pctSmall(O.p_title), 'Win the title', `reach the final ${pctSmall(O.p_final)}`) : '') +
+			(O ? (st && st.playoffs
+				? tile(O.p_playoffs >= 1 ? 'In' : 'Out', 'Playoffs', O.p_playoffs >= 1 ? `the ${ordinal(seed)} seed` + (st.round1 ? (O.p_semis >= 1 ? ', won round 1' : ', lost in round 1') : '') : 'missed the playoffs')
+				: tile(pctSmall(O.p_playoffs), 'Make playoffs', seed ? `most likely the ${ordinal(seed)} seed` : 'out in every simulation')) : '') +
+			(O && d.playoff_odds.title_odds && O.p_playoffs > 0 ? (eliminated(O, st)
+				? tile('Out', 'Win the title', 'knocked out of the bracket')
+				: tile(pctSmall(O.p_title), 'Win the title', st.final ? 'in the final' : `reach the final ${pctSmall(O.p_final)}`)) : '') +
 			(next ? tile(pct(next.win_prob), `Week ${r.week} win chance`, `vs ${who(d, next.opponent)}; projected ${f1(next.p50)} (${f1(next.p10)}–${f1(next.p90)})`)
 				: tile('Thu', `Week ${d.week + 1} forecast`, 'locks Thursday before kickoff')) +
 			'</div>' +
@@ -484,8 +502,11 @@
 			'<p class="note">League-wide odds and the forecasts\' full record are on the <a href="forecasts.html">Forecasts page</a>.</p>';
 		const outlookMath = '<p>Playoff and title odds come from simulating the rest of the season and the bracket 10,000 times from current rosters and projections. Each week\'s band and projection were locked the Thursday before that week\'s games.</p>';
 
-		el.innerHTML = section('dive-profile-section', `${esc(d.season)} so far`, '', soFar, soFarMath) +
-			section('dive-profile-outlook', `Outlook ${fcTag(`simulated after week ${d.week}`)}`, '', outlook, outlookMath);
+		el.innerHTML = section('dive-profile-section', d.champion ? `${esc(d.season)} season` : `${esc(d.season)} so far`, '', soFar, soFarMath) +
+			(d.champion
+				? section('dive-profile-outlook', 'How it ended', '', `<p>${d.champion === username ? `<strong>${who(d, username)} won the title.</strong>` : `${who(d, d.champion)} won the title.`}</p>` +
+					'<h4>Each week against the Thursday projection</h4><div class="chart-box" id="weeks-box" style="height: 320px"><canvas id="weeks-chart"></canvas></div>', '')
+				: section('dive-profile-outlook', `Outlook ${fcTag(`simulated after week ${d.week}`)}`, '', outlook, outlookMath));
 		drawWeeks(d, username);
 		drawRelied(d, username, 'profile-relied-chart', 'profile-relied-box', 'profile-relied-count');
 	}

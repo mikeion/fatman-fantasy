@@ -59,21 +59,23 @@ def say(msg):
 class Season:
     """Everything the dive needs from Sleeper, fetched once per run."""
 
-    def __init__(self):
+    def __init__(self, league_id=LEAGUE_ID):
+        self.league_id = league_id
         self.state = fetch(f"{API}/state/nfl")
-        self.league = fetch(f"{API}/league/{LEAGUE_ID}")
+        self.league = fetch(f"{API}/league/{league_id}")
         self.season = self.league["season"]
         settings = self.league["settings"]
         self.reg_weeks = settings["playoff_week_start"] - 1
         self.playoff_teams = settings["playoff_teams"]
         self.slots = [s for s in self.league["roster_positions"] if s != "BN"]
-        last = max(self.reg_weeks, int(self.state["week"]))
-        self.matchups = {w: fetch(f"{API}/league/{LEAGUE_ID}/matchups/{w}") for w in range(1, last + 1)}
+        # a finished season (a past league) has all 18 weeks; the current one only up to this week
+        last = 18 if self.season != self.state["season"] else max(self.reg_weeks, int(self.state["week"]))
+        self.matchups = {w: fetch(f"{API}/league/{league_id}/matchups/{w}") for w in range(1, last + 1)}
         self.transactions = [t for w in range(1, last + 1)
-                             for t in fetch(f"{API}/league/{LEAGUE_ID}/transactions/{w}") if t["status"] == "complete"]
-        self.rosters = {r["roster_id"]: r for r in fetch(f"{API}/league/{LEAGUE_ID}/rosters")}
-        self.bracket = fetch(f"{API}/league/{LEAGUE_ID}/winners_bracket") or []
-        users = {u["user_id"]: u for u in fetch(f"{API}/league/{LEAGUE_ID}/users")}
+                             for t in fetch(f"{API}/league/{league_id}/transactions/{w}") if t["status"] == "complete"]
+        self.rosters = {r["roster_id"]: r for r in fetch(f"{API}/league/{league_id}/rosters")}
+        self.bracket = fetch(f"{API}/league/{league_id}/winners_bracket") or []
+        users = {u["user_id"]: u for u in fetch(f"{API}/league/{league_id}/users")}
         picks = fetch(f"{API}/draft/{self.league['draft_id']}/picks")
         self.players = fetch(f"{API}/players/nfl")
 
@@ -334,7 +336,8 @@ def playoff_odds(S, after_week, standings):
     seeds = {rid: [0] * S.playoff_teams for rid in rids}
     final_wins = {rid: [] for rid in rids}
     went = {stage: collections.Counter() for stage in ("semis", "final", "title")}
-    known = {m["m"]: m["w"] for m in S.bracket if m.get("w")}     # playoff games already decided
+    # playoff games already decided as of this week (round r is played in week reg_weeks + r)
+    known = {m["m"]: m["w"] for m in S.bracket if m.get("w") and S.reg_weeks + m["r"] <= after_week}
 
     def game(match, a, b, week, i):
         if match["m"] in known:
@@ -490,8 +493,22 @@ def team_profiles(S, week, season_players):
 
 # ---------------------------------------------------------------- build
 
-def build(S, week, with_odds):
-    path = DIVES / f"{S.season}_w{week:02d}.json"
+def playoff_round(S, week):
+    """1, 2 or 3 for the winners-bracket rounds (week 15, 16, 17 here); None in the regular season."""
+    r = week - S.reg_weeks
+    return r if 1 <= r <= 3 else None
+
+
+def champion(S, week):
+    """The title winner once the final has been played by this week, else None."""
+    final = [m for m in S.bracket if m.get("r") == 3 and m.get("p") == 1]
+    if final and final[0].get("w") and week >= S.reg_weeks + 3:
+        return S.username(final[0]["w"])
+    return None
+
+
+def build(S, week, with_odds, out=DIVES):
+    path = out / f"{S.season}_w{week:02d}.json"
     lk = luck(S, week)
     odds = None
     if with_odds and week < S.reg_weeks + 3:       # until the final has been played
@@ -506,12 +523,13 @@ def build(S, week, with_odds):
             assert abs(total - pf[t["username"]]) < 0.1, \
                 f"{t['username']}: season starter points {total:.2f} != points for {pf[t['username']]:.2f}"
     dive = {"generated": datetime.datetime.now().isoformat(timespec="minutes"),
-            "season": S.season, "week": week, "league": S.league["name"], "league_id": LEAGUE_ID,
+            "season": S.season, "week": week, "league": S.league["name"], "league_id": S.league_id,
             "regular_season_weeks": S.reg_weeks, "playoff_teams": S.playoff_teams,
             "managers": {m["username"]: m for m in S.managers.values()},
             "grading": {"week": grade(S, [week]), "season": grade(S, [w for w in S.scored if w <= week])},
-            "luck": lk, "playoff_odds": odds, "players": pl, "teams": team_profiles(S, week, pl["season"])}
-    DIVES.mkdir(parents=True, exist_ok=True)
+            "luck": lk, "playoff_odds": odds, "players": pl, "teams": team_profiles(S, week, pl["season"]),
+            "playoff_round": playoff_round(S, week), "champion": champion(S, week)}
+    out.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(dive, separators=(",", ":")))
     season = dive["grading"]["season"]
     say(f"week {week}: {lk['games']} games graded to date, Brier {season['brier'] if season else '-'}, "
@@ -546,10 +564,13 @@ def check_max_points(S, week):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--week", type=int)
-    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--week", type=int, help="build one week (default: the latest scored week)")
+    ap.add_argument("--all", action="store_true", help="build every scored week of the season")
+    ap.add_argument("--odds", action="store_true", help="compute playoff odds for --week even if it isn't the latest")
+    ap.add_argument("--league", default=LEAGUE_ID, help="Sleeper league id (default: the current season's)")
+    ap.add_argument("--out", type=Path, default=DIVES, help="output folder (default: the site's dives folder)")
     args = ap.parse_args()
-    S = Season()
+    S = Season(args.league)
     if not S.scored:
         say("no scored weeks yet"); return
     latest = S.scored[-1]
@@ -557,10 +578,10 @@ def main():
     for w in weeks:
         if w not in S.points:
             say(f"week {w} has no final scores yet"); continue
-        build(S, w, with_odds=(w == latest))
+        build(S, w, with_odds=(w == latest or (args.odds and w == args.week)), out=args.out)
     check_max_points(S, latest)
-    index = sorted(int(p.stem.split("_w")[1]) for p in DIVES.glob(f"{S.season}_w*.json"))
-    (DIVES / "index.json").write_text(json.dumps({"season": S.season, "weeks": index, "latest": index[-1]}))
+    index = sorted(int(p.stem.split("_w")[1]) for p in args.out.glob(f"{S.season}_w*.json"))
+    (args.out / "index.json").write_text(json.dumps({"season": S.season, "weeks": index, "latest": index[-1]}))
 
 
 if __name__ == "__main__":
