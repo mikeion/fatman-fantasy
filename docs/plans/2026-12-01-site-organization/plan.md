@@ -74,3 +74,13 @@ Also: pin Chart.js to 4.6.2 (the version the unpinned pages load today, so nothi
 Verified by: headless loads of every page with no new errors; the Forecasts page sections present; Season and Recaps no longer carry odds or grading tiles; `Chart.version` 4.6.2 on charted pages.
 
 Status (2026-12-01): built as above. Forecasts' week-by-week table, computed in the page, matches the grades `weekly_dive.py` saved for every week. The only differences are a hyphen versus an en dash, and week 4's Brier score, 0.221 against 0.222, which are two roundings of the same 0.2215. Findings was rewritten in a plainer, explanatory voice, opening with a short version, at Mike's request.
+
+## Addendum: trim for a public audience (2026-12-01)
+
+Mike approved all five after reviewing what the whole league can see:
+
+1. Removed the two remaining writeups that profile managers by name (`two_ways_to_lose`, `manager_detail`, and `manager_pages.py`, which generated the latter), after `why_we_suck` earlier. Their league-wide findings stay on Findings; the numbers get rebuilt as scripts in the January refresh (issue #2).
+2. Replaced full names with first names everywhere in the repo: Robert and Sam (the same people as the Sleeper-era Robert and Sam, which Mike confirmed) and three former members. No name was used as a JSON key, so the replacement could not merge or drop records. The site already showed first names for everyone else.
+3. Home: removed the forecast scorecard (now on Forecasts) and the link buttons that duplicated the nav.
+4. Season: removed Most Active Managers and Recent Waiver Activity, plus the code that filled them. That code's early return would otherwise have stopped Trades from rendering.
+5. Forecasts: log loss, the Wilson interval and the calibration table moved into the collapsed notes.

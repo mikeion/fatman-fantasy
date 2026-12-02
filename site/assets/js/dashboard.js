@@ -3,7 +3,7 @@
    Live data (scores, records) comes from the Sleeper API in the browser.
    Predictions come from the weekly snapshots in assets/data/weeks/, written
    by data-extraction/week_report.py every Thursday. A snapshot is never
-   rewritten after the week is played, so the scorecard grades what we
+   rewritten after the week is played, so the Forecasts page grades what we
    actually said beforehand. */
 
 const API = 'https://api.sleeper.app/v1';
@@ -99,7 +99,6 @@ async function init() {
 	renderStandings();
 	loadPlayoffOdds();
 	await showWeek(selectedWeek);
-	await renderScorecard();
 	renderPower();
 }
 
@@ -203,43 +202,6 @@ function renderPower() {
 		`<td>${r.proj === null ? '—' : fmt1(r.proj)}</td><td>${fmt1(r.score)}</td></tr>`).join('');
 }
 
-async function renderScorecard() {
-	const el = document.getElementById('scorecard');
-	let games = 0, favWins = 0, brier = 0, teamWeeks = 0, covered = 0, absErr = 0;
-	for (let w = 1; w < currentWeek; w++) {
-		const snap = await snapshot(w);
-		if (!snap) continue;
-		const ms = await matchups(w);
-		if (!ms.some(g => g.points > 0)) continue;
-		const pts = {};
-		ms.forEach(g => { pts[g.roster_id] = g.points; });
-		snap.managers.forEach(m => {
-			if (!(m.roster_id in pts)) return;
-			teamWeeks++;
-			if (pts[m.roster_id] >= m.p10 && pts[m.roster_id] <= m.p90) covered++;
-			absErr += Math.abs(pts[m.roster_id] - m.p50);
-		});
-		snap.matchups.forEach(g => {
-			const a = snap.managers.find(m => m.username === g.a), b = snap.managers.find(m => m.username === g.b);
-			if (!a || !b || !(a.roster_id in pts) || !(b.roster_id in pts)) return;
-			const aWon = pts[a.roster_id] > pts[b.roster_id] ? 1 : 0;
-			games++;
-			brier += (g.p_a - aWon) ** 2;
-			if ((g.p_a >= 0.5) === (aWon === 1)) favWins++;
-		});
-	}
-	if (!games) {
-		el.innerHTML = `<div class="stat-tile" style="grid-column: 1 / -1"><div class="value">—</div>` +
-			`<div class="label">Scorecard starts after Week 1</div><div class="sub">Week ${currentWeek} predictions are locked. Grading happens when the scores are final.</div></div>`;
-		return;
-	}
-	const tile = (v, l, s) => `<div class="stat-tile"><div class="value">${v}</div><div class="label">${l}</div><div class="sub">${s}</div></div>`;
-	el.innerHTML =
-		tile(`${favWins}–${games - favWins}`, 'Favorites', `record of the projected favorite over ${games} games`) +
-		tile((brier / games).toFixed(3), 'Brier score', 'coin flips score 0.250, lower is better') +
-		tile(pct(covered / teamWeeks), '80% band coverage', `${covered} of ${teamWeeks} team-weeks landed inside`) +
-		tile(fmt1(absErr / teamWeeks), 'Average miss', 'average points between projection and actual');
-}
 
 document.addEventListener('DOMContentLoaded', () => { init().catch(e => {
 	console.error(e);

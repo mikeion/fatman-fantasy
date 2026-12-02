@@ -777,16 +777,13 @@ async function renderWaiverAnalysis(teams, lastCompletedWeek) {
                 totalSpent: 0,
                 remainingFaab: rostersData.find(r => r.roster_id === team.rosterId)?.settings?.waiver_budget_used || 0,
                 waiverPickups: 0,      // Number of players added via waivers
-                waiverClaims: 0,       // Number of waiver transactions
-                freeAgentMoves: 0,
-                trades: 0
+                waiverClaims: 0        // Number of waiver transactions
             };
         });
 
         console.log('Team stats mapping:', teamStats);
 
         // Process transactions - deduplicate by transaction ID
-        const waiverTransactions = [];
         const tradeTransactions = [];
         const seenTransactions = new Set();
 
@@ -809,40 +806,15 @@ async function renderWaiverAnalysis(teams, lastCompletedWeek) {
                 // Every bid is a claim; only a completed one is a pickup. Sleeper keeps failed
                 // bids as transactions with status 'failed' and the player they tried to add.
                 const addedPlayers = tx.adds ? Object.keys(tx.adds) : [];
-                const droppedPlayers = tx.drops ? Object.keys(tx.drops) : [];
 
                 if (addedPlayers.length > 0) {
                     teamStats[rosterId].waiverClaims++;
                     if (tx.status !== 'complete') return;
                     teamStats[rosterId].waiverPickups += addedPlayers.length;
-
-                    waiverTransactions.push({
-                        week: tx.leg || 'N/A',
-                        rosterId: rosterId,
-                        added: addedPlayers,
-                        dropped: droppedPlayers,
-                        bid: tx.settings?.waiver_bid || 0,
-                        timestamp: tx.created
-                    });
                 }
             } else if (tx.status !== 'complete') {
                 return;
-            } else if (tx.type === 'free_agent') {
-                // Count actual players added (not just number of transactions)
-                const addedPlayers = tx.adds ? Object.keys(tx.adds) : [];
-                if (addedPlayers.length > 0) {
-                    // Add the number of players added, not just 1
-                    teamStats[rosterId].freeAgentMoves += addedPlayers.length;
-                }
             } else if (tx.type === 'trade') {
-                // For trades, count players received by each team
-                tx.roster_ids.forEach(rid => {
-                    if (teamStats[rid]) {
-                        // Count how many players this roster received in the trade
-                        const playersReceived = tx.adds ? Object.entries(tx.adds).filter(([playerId, receivingRosterId]) => receivingRosterId === rid).length : 0;
-                        teamStats[rid].trades += playersReceived;
-                    }
-                });
                 tradeTransactions.push(tx);
             }
         });
@@ -872,51 +844,6 @@ async function renderWaiverAnalysis(teams, lastCompletedWeek) {
                 <td>${team.waiverPickups}</td>
             </tr>
         `).join('');
-
-        // Render activity table
-        const activityTbody = document.querySelector('#activity-table tbody');
-        if (!activityTbody) return; // Skip if table doesn't exist on this page
-        const sortedByActivity = Object.values(teamStats).sort((a, b) =>
-            (b.waiverPickups + b.freeAgentMoves) - (a.waiverPickups + a.freeAgentMoves)
-        );
-        activityTbody.innerHTML = sortedByActivity.map(team => `
-            <tr>
-                <td><strong>${team.teamName}</strong></td>
-                <td>${team.waiverPickups}</td>
-                <td>${team.freeAgentMoves}</td>
-                <td>${team.trades}</td>
-                <td><strong>${team.waiverPickups + team.freeAgentMoves + team.trades}</strong></td>
-            </tr>
-        `).join('');
-
-        // Render recent waivers (last 15)
-        const recentWaivers = waiverTransactions
-            .sort((a, b) => b.timestamp - a.timestamp)
-            .slice(0, 15);
-
-        const waiversTbody = document.querySelector('#recent-waivers-table tbody');
-        if (!waiversTbody) return; // Skip if table doesn't exist on this page
-        if (recentWaivers.length === 0) {
-            waiversTbody.innerHTML = '<tr><td colspan="5">No waiver activity yet</td></tr>';
-        } else {
-            waiversTbody.innerHTML = recentWaivers.map(tx => {
-                const team = teamStats[tx.rosterId];
-
-                // Get player names
-                const addedNames = tx.added.map(playerId => getPlayerName(playerId)).join(', ');
-                const droppedNames = tx.dropped.map(playerId => getPlayerName(playerId)).join(', ');
-
-                return `
-                    <tr>
-                        <td>${tx.week}</td>
-                        <td><strong>${team?.teamName || 'Unknown'}</strong></td>
-                        <td style="font-size: 0.9em;">${addedNames || '-'}</td>
-                        <td style="font-size: 0.9em;">${droppedNames || '-'}</td>
-                        <td style="color: ${tx.bid > 20 ? '#f44336' : '#666'};"><strong>$${tx.bid}</strong></td>
-                    </tr>
-                `;
-            }).join('');
-        }
 
         // Render trades
         const tradesContainer = document.getElementById('trades-container');

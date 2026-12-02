@@ -8,7 +8,7 @@ For the statistics behind it, the site's Findings page has the short version; [`
 
 | Page (nav label) | Question it answers | What's on it |
 |---|---|---|
-| `index.html` (This Week) | What's happening right now? | Live scores next to this week's locked win chances, standings with playoff odds, and the forecast scorecard |
+| `index.html` (This Week) | What's happening right now? | Live scores next to this week's locked win chances, standings with playoff odds, and the power score |
 | `weekly.html` (Recaps) | What happened in week N? | Highs, lows and the closest game; each game's result against its Thursday forecast, with upsets marked; each team's top 3 starters (with draft slot or pickup) and points left on the bench |
 | `season.html` (Season) | How's the season going? | Standings, postseason, power rankings, scoring trends, waivers, FAAB and trades; for the current season also luck, who each team has relied on, the league's top 20 starters and the best pickups |
 | `user.html` (Managers) | How's my team doing, and how have I done? | With no username, this season's managers. With `?username=<sleeper name>`, their season so far, their outlook (playoff and title odds, next game, each week against its projection), then their career |
@@ -35,7 +35,7 @@ Each number lives on one page and the others link to it. The weekly, season and 
 Nobody has to do anything during the season. Three things keep the site current:
 
 1. **Every page load.** Scores, standings, matchups, rosters and transactions are fetched from Sleeper when someone opens a page, so they're as fresh as Sleeper is.
-2. **Thursday 13:00 UTC (9am Eastern), GitHub Actions.** `.github/workflows/weekly-snapshot.yml` runs `archive_projections.py` to save the latest Sleeper projections, then `week_report.py` to lock this week's projections, 80% intervals and win probabilities into `assets/data/weeks/<season>_w<week>.json`. That file is what the homepage's win probabilities and model scorecard read.
+2. **Thursday 13:00 UTC (9am Eastern), GitHub Actions.** `.github/workflows/weekly-snapshot.yml` runs `archive_projections.py` to save the latest Sleeper projections, then `week_report.py` to lock this week's projections, 80% intervals and win probabilities into `assets/data/weeks/<season>_w<week>.json`. That file is what the homepage's win probabilities and the Forecasts page read.
 3. **Tuesday 13:00 UTC, same job.** Runs `archive_projections.py` to record the final stat lines from the week just played, then `weekly_dive.py` to build that week's analysis into `assets/data/dives/<season>_w<week>.json`: forecast grading, luck, playoff and title odds, starters and pickups. Recaps, Season, Managers and This Week all read it.
 
 When steps 2 or 3 change any data, the job commits it to `main` as `snapshot-bot`, and Netlify deploys that commit like any other push. GitHub often starts scheduled jobs several hours late (recent runs started between 21:00 and 23:00 UTC), which is still before Thursday's game. To run it by hand, go to **Actions → Weekly projections snapshot → Run workflow**; a manual run does both the archive and the weekly lock.
@@ -90,7 +90,7 @@ python3 weekly_dive.py           # analysis for the last scored week (--week N f
 
 The scheduled job already runs these, so you only need them locally if you're changing how they work.
 
-The draft report's intervals come from the empirical distribution of RotoWire's projection misses in the archived seasons, by position and projection band, with starters simulated independently. Snapshots in `assets/data/weeks/` are never rewritten once a week is played, since the homepage scorecard grades the model against them.
+The draft report's intervals come from the empirical distribution of RotoWire's projection misses in the archived seasons, by position and projection band, with starters simulated independently. Snapshots in `assets/data/weeks/` are never rewritten once a week is played, since the Forecasts page grades the model against them.
 
 The Yahoo and MFL extractors need extra packages (`pip install -r requirements.txt`) and, for Yahoo, an OAuth login. See `data-extraction/README.md`. You shouldn't need to rerun them, because that history doesn't change.
 

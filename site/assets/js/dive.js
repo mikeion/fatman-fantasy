@@ -329,20 +329,22 @@
 		if (!s) return '';
 		const ci = s.coverage_ci ? `${pct(s.coverage_ci[0])}–${pct(s.coverage_ci[1])}` : '';
 		const narrow = s.coverage_ci && s.coverage_ci[1] < 0.8, wide = s.coverage_ci && s.coverage_ci[0] > 0.8;
-		const takeaway = `Favorites are ${s.favorite_wins}–${s.games - s.favorite_wins}, with a Brier score of ${s.brier.toFixed(3)} against 0.250 for a coin flip. ` +
-			(narrow ? `The 80% bands run narrow: they caught ${pct(s.coverage)} of team scores (95% CI ${ci}).`
-				: wide ? `The 80% bands run wide: they caught ${pct(s.coverage)} of team scores (95% CI ${ci}).`
-					: `The 80% bands caught ${pct(s.coverage)} of team scores (95% CI ${ci}), consistent with 80%.`);
+		const takeaway = `The favorite has won ${s.favorite_wins} of ${s.games} games, ${pct(s.favorite_wins / s.games)}. ` +
+			(narrow ? `The 80% ranges have been too narrow: they caught ${pct(s.coverage)} of team scores instead of four in five.`
+				: wide ? `The 80% ranges have been too wide: they caught ${pct(s.coverage)} of team scores instead of four in five.`
+					: `The 80% ranges caught ${pct(s.coverage)} of team scores, close to the four in five they should.`);
 		const body = '<div class="scorecard">' +
 			tile(`${s.favorite_wins}–${s.games - s.favorite_wins}`, 'Favorites', `${pct(s.favorite_wins / s.games)} won`) +
-			tile(s.brier.toFixed(3), 'Brier score', 'coin flip 0.250') +
-			tile(s.log_loss.toFixed(3), 'Log loss', 'coin flip 0.693') +
-			tile(pct(s.coverage), '80% band coverage', `95% CI ${ci}`) + '</div>' +
+			tile(s.brier.toFixed(3), 'Brier score', 'coin flip 0.250, lower is better') +
+			tile(pct(s.coverage), 'Inside the 80% range', `${s.covered} of ${s.team_weeks} team scores`) +
+			tile(f1(s.mean_abs_error), 'Average miss', 'points, projection vs actual') + '</div>';
+		const math = '<p>The Brier score is the average of (p − outcome)² over games, where outcome is 1 if the team won; always saying 50% scores 0.250. ' +
+			`Log loss, the average of −log(p given to what happened) with p clipped to [0.001, 0.999], is <strong>${s.log_loss.toFixed(3)}</strong> against 0.693 for a coin flip. ` +
+			`The share of scores inside the 80% range has a Wilson 95% interval of ${ci}; if that interval leaves out 80%, the ranges are miscalibrated, not just unlucky.</p>` +
+			'<p>Calibration, grouped by the favorite\'s win probability. A calibrated forecast\'s favorites win about as often as it said:</p>' +
 			'<div class="table-wrapper"><table class="dive-table"><thead><tr><th>Favorite\'s win probability</th><th>Games</th><th>Forecast said</th><th>Favorite won</th></tr></thead><tbody>' +
 			s.calibration.filter((c) => c.n).map((c) => `<tr><td>${pct(c.lo)}–${pct(c.hi)}</td><td>${c.n}</td><td>${pct(c.mean_p)}</td><td>${pct(c.wins / c.n)} (${c.wins})</td></tr>`).join('') +
 			'</tbody></table></div>';
-		const math = '<p>Each Thursday before kickoff, every lineup is simulated 10,000 times with projection misses drawn from 2024–2025. Win probabilities and 80% bands are locked then and graded here once the games are played.</p>' +
-			'<p>The Brier score is the mean of (p − outcome)²; always saying 50% scores 0.250. Log loss is the mean of −log(p given to what happened), with p clipped to [0.001, 0.999]; a coin flip scores 0.693. Coverage gets a Wilson 95% interval: if it excludes 80%, the bands are miscalibrated, not just unlucky. The calibration table groups games by the favorite\'s probability; a calibrated forecast\'s favorites win about as often as it said.</p>';
 		return section('dive-forecasts', `How the forecasts are doing (${s.games} games)`, takeaway, body, math);
 	}
 
