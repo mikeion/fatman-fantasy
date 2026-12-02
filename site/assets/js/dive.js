@@ -18,7 +18,18 @@
 
 	const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 	const pct = (p, d = 0) => `${(p * 100).toFixed(d)}%`;
-	const pctSmall = (p) => (p > 0 && p < 0.01 ? '<1%' : pct(p));
+	// Simulation shares. The top reads 99%+ so a team that hasn't clinched never looks certain; 0% only when no simulation got there.
+	const pctSmall = (p) => (p >= 0.995 ? '99%+' : p > 0 && p < 0.01 ? '<1%' : pct(p));
+	// Round a row of probabilities to whole percents that add up to the row's rounded total (largest remainder),
+	// so a team's seed chances visibly sum to its playoff chance.
+	function roundRow(probs) {
+		const raw = probs.map((p) => p * 100);
+		const target = Math.round(raw.reduce((a, b) => a + b, 0));
+		const out = raw.map(Math.floor);
+		let left = target - out.reduce((a, b) => a + b, 0);
+		raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+		return out;
+	}
 	const f1 = (x) => Number(x).toFixed(1);
 	const f2 = (x) => Number(x).toFixed(2);
 	const signed = (x, d = 1) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}`;
@@ -253,14 +264,15 @@
 		const fav = title ? [...O.teams].sort((a, b) => b.p_title - a.p_title)[0] : null;
 		const takeaway = (bubble.length ? `On the bubble: ${bubble.map((t) => `${who(d, t.username)} ${pct(t.p_playoffs)}`).join(', ')}. ` : '') +
 			(fav ? `Title favorite: ${who(d, fav.username)} at ${pct(fav.p_title)}.` : '');
-		const likely = (t) => { const k = t.seed_probs.indexOf(Math.max(...t.seed_probs)); return t.p_playoffs > 0 ? `${ordinal(k + 1)} (${pct(t.seed_probs[k])})` : '—'; };
+		const likely = (t) => { const r = roundRow(t.seed_probs), k = r.indexOf(Math.max(...r)); return t.p_playoffs > 0 ? `${ordinal(k + 1)} (${r[k]}%)` : '—'; };
 		const rows = O.teams.map((t) => `<tr><td><a href="user.html?username=${encodeURIComponent(t.username)}">${who(d, t.username)}</a></td><td>${esc(t.record_now)}</td>` +
 			`<td><span class="bar" style="--p:${t.p_playoffs}"></span>${pctSmall(t.p_playoffs)}</td><td>${likely(t)}</td>` +
 			(title ? `<td>${pctSmall(t.p_semis)}</td><td>${pctSmall(t.p_final)}</td><td><strong>${pctSmall(t.p_title)}</strong></td>` : '') + '</tr>').join('');
 		const seeds = '<details class="seeds"><summary>Chance of each seed</summary><div class="table-wrapper"><table class="dive-table odds"><thead><tr><th>Manager</th>' +
 			O.teams[0].seed_probs.map((_, i) => `<th>${ordinal(i + 1)}</th>`).join('') + '</tr></thead><tbody>' +
 			O.teams.filter((t) => t.p_playoffs > 0).map((t) => `<tr><td>${who(d, t.username)}</td>` +
-				t.seed_probs.map((p) => `<td class="seed" style="--p:${p}">${p >= 0.005 ? pct(p) : ''}</td>`).join('') + '</tr>').join('') + '</tbody></table></div></details>';
+				roundRow(t.seed_probs).map((v, i) => `<td class="seed" style="--p:${t.seed_probs[i]}">${v ? v + '%' : ''}</td>`).join('') + '</tr>').join('') +
+			'</tbody></table></div><p class="note">Each row is rounded so it adds up to that team\'s playoff chance; a blank cell is under 1%.</p></details>';
 		const body = `<p class="note">As of week ${O.after_week}.</p><div class="table-wrapper"><table class="dive-table"><thead><tr><th>Manager</th><th>Record</th><th>Make playoffs</th><th>Most likely seed</th>` +
 			(title ? '<th>Win round 1</th><th>Reach final</th><th>Win title</th>' : '') + `</tr></thead><tbody>${rows}</tbody></table></div>` + seeds;
 		const math = `<p>The rest of the regular season (weeks ${O.remaining_weeks.join(', ') || 'none'})` + (title ? ` and the playoff bracket (weeks ${O.playoff_weeks.join(', ')})` : '') +
