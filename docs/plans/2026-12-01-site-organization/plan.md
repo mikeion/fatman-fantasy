@@ -51,3 +51,7 @@ The site grew a page at a time. The weekly deep dive put season-to-date content 
 - **Added during the build, at Mike's request:** chart labels and badges show the draft slot (round.pick) or how and when a player was picked up.
 - **Bug found by Mike and fixed:** Season's FAAB table counted failed waiver bids as pickups, so Claims and Pickups always matched. Pickups now count only completed claims, matching Sleeper (for example 29 claims and 14 won for CaptainBigCup).
 - **Checks:** headless loads of every page show the expected sections and no page errors, except `draft.html`'s existing `$(...).scrolly is not a function`. No screenshots, for the reason above.
+
+## Addendum: Findings page and writeups cleanup (2026-12-01)
+
+Mike approved: a Findings page (`site/findings.html`, in the nav after History) with four plain-language findings from the writeups, each with its number, caveat and a link to the PDF; and removing `writeups/skill_ceiling`, the single-league first draft that `good_manager` replaces. Every number on the page was checked against its `.tex` source. The refresh with 2026 data waits for the championship and is tracked as a GitHub issue.

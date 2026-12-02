@@ -1,10 +1,10 @@
 # Writeups
 
-Statistical writeups about our league: fourteen teams, half-PPR, head-to-head, running since 2016 (MyFantasyLeague 2016–19, Yahoo 2020–21, Sleeper since 2022). All six were written in September 2026 from data through 2025. Most use the four Sleeper seasons, weeks 1–14, because only Sleeper keeps every pick, lineup and failed waiver bid.
+Statistical writeups about our league: fourteen teams, half-PPR, head-to-head, running since 2016 (MyFantasyLeague 2016–19, Yahoo 2020–21, Sleeper since 2022). All five were written in September 2026 from data through 2025. The plain-language version of what they found is the site's [Findings](https://fatmanfantasy.netlify.app/findings.html) page. Most use the four Sleeper seasons, weeks 1–14, because only Sleeper keeps every pick, lineup and failed waiver bid.
 
 ## Reading and rebuilding
 
-Each writeup is a `.pdf` with its `.tex` source beside it, and GitHub renders the PDFs in the browser. Three are generated: a script writes the `.tex` and runs `pdflatex` twice (you need the `plex-sans` LaTeX package). The other three are hand-written LaTeX with numbers copied from scripts' printed output; rebuild them with `pdflatex <name>.tex` here.
+Each writeup is a `.pdf` with its `.tex` source beside it, and GitHub renders the PDFs in the browser. Three are generated: a script writes the `.tex` and runs `pdflatex` twice (you need the `plex-sans` LaTeX package). The other two are hand-written LaTeX with numbers copied from scripts' printed output; rebuild them with `pdflatex <name>.tex` here.
 
 The API caches the scripts read are gitignored, so on a fresh clone run these from `data-extraction/` in order (standard library only, public Sleeper API):
 
@@ -21,12 +21,11 @@ One gap: several of these read `output/sleeper/weekly_stats_byweek.json` (per-we
 
 ## The writeups
 
-Read `good_manager` first. `skill_ceiling` is the earlier single-league version of the same analysis: its variance table is identical (σ² = 499.5, τ² = 20.3, ρ = 0.039 over 770 manager-weeks), and it ends by saying one league cannot establish a general ceiling. `good_manager` adds 252 other leagues and finds the ceiling varies by league. `skill_ceiling` keeps two tables the later paper dropped: win probability by talent edge, and how many weeks it takes to measure a manager.
+Read `good_manager` first. It measures how much of a weekly score is persistent manager quality (σ² = 499.5, τ² = 20.3, ρ = 0.039 over 770 manager-weeks here), then compares 252 other leagues and finds the ceiling on skill varies by league. A single-league first draft, `skill_ceiling`, was removed on 2026-12-01 because this paper replaces it; it is still in the git history.
 
 | File | Question | Headline | Data | Rebuilt by |
 |---|---|---|---|---|
 | `good_manager` | How much of a weekly score is persistent manager quality, and does that depend on the league? | ICC 0.039 here pooled (median 0.110 season by season); median 0.294 across 252 public leagues | This league 2022–2025: 770 manager-weeks, 798 picks, 1,089 waiver auctions; 252 Sleeper leagues, 2025; MFL 2016–17 drafts | `variance_budget.py`, `crawl_leagues.py`, `multileague_icc.py`; hand-written |
-| `skill_ceiling` | The same variance budget, this league only | κ = 0.143; a manager 1 SD above average wins 55.7% of weeks; reliability 0.80 needs about 99 weeks | This league 2022–2025 | `variance_budget.py`; hand-written |
 | `two_ways_to_lose` | Which of draft, acquisition and lineup explains wins, and where do two managers fall short? | Wins per SD: draft +1.19, lineup +0.54, waivers +0.33; R² = 0.378 | 56 manager-seasons, 2022–2025 | Partly traced, see below |
 | `why_we_suck` | Are early-round busts misjudgment or injury, and does anything predict them? | 26 of 36 early busts were injuries; early RB/WR/TE picks under 25 bust 23% of the time against 8% at 25–28 | 798 Sleeper picks, 2022–2025 | `make_gordon_page.py` |
 | `manager_ranks` | How well do six measurable behaviours predict a season's wins? | 6% of variance out of sample, against a ceiling near 23% | 56 manager-seasons, 14 managers ranked | `predict_quality.py`, `make_onepager.py` |
@@ -86,7 +85,7 @@ After the championship, 2026 is the fifth Sleeper season. Seasons and league IDs
 
 ### Weekly manager quality with partial pooling (small to medium, good entry point)
 
-Shrink each manager's running mean toward the league mean with weight $n\tau^2/(n\tau^2+\sigma^2)$, using the 2022–2025 variance budget as the prior. That weight equals the Spearman-Brown reliability, 0.362 after a full season (`skill_ceiling`). Publish it weekly with an interval, then add season-specific effects to separate roster from person.
+Shrink each manager's running mean toward the league mean with weight $n\tau^2/(n\tau^2+\sigma^2)$, using the 2022–2025 variance budget as the prior. That weight equals the Spearman-Brown reliability, 0.362 after a full season; reaching 0.80 takes about 99 weeks (`good_manager`). Publish it weekly with an interval, then add season-specific effects to separate roster from person.
 
 ### Pin down the `two_ways_to_lose` pipeline (small)
 

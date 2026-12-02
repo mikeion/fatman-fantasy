@@ -1,6 +1,7 @@
 """Variance budget for head-to-head fantasy football.
 
-Produces every number reported in writeups/skill_ceiling.tex.
+Produces the in-league variance budget reported in writeups/good_manager.tex. (It first fed
+writeups/skill_ceiling.tex, a single-league draft of that paper, removed 2026-12-01; see git history.)
 
 Model.  For manager m in week t,  Y_mt = mu + alpha_m + eps_mt,
 with alpha_m ~ (0, tau^2) independent of eps_mt ~ (0, sigma^2).

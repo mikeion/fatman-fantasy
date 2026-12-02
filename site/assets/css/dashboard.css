@@ -193,3 +193,11 @@
 .manager-card .who small { color: #7a7b85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .manager-card .nums { margin-left: auto; text-align: right; display: flex; flex-direction: column; color: #fff; }
 .manager-card .nums small { color: #a9abb5; }
+
+/* Findings page */
+.findings .finding { margin: 2.2em 0; max-width: 52em; }
+.findings .finding h3 { margin-bottom: 0.5em; }
+.findings .finding .caveat { color: #a9abb5; border-left: 3px solid rgba(255, 255, 255, 0.15); padding-left: 0.9em; }
+.findings .finding .source { font-size: 0.85em; color: #7a7b85; }
+.findings .note { color: #a9abb5; max-width: 52em; }
+.findings .writeup-list li { margin-bottom: 0.4em; }

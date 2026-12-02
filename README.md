@@ -2,7 +2,7 @@
 
 Stats, history and projections for our fantasy football league, going back to 2016. Live at **https://fatmanfantasy.netlify.app/**.
 
-For the statistics behind it (what each writeup found, which models the site uses, and project ideas), start with [`writeups/README.md`](writeups/README.md).
+For the statistics behind it, the site's Findings page has the short version; [`writeups/README.md`](writeups/README.md) has what each writeup found, which models the site uses, and project ideas.
 
 ## What's on the site
 
@@ -13,6 +13,7 @@ For the statistics behind it (what each writeup found, which models the site use
 | `season.html` (Season) | How's the season going? | Standings, postseason, power rankings, scoring trends, waivers, FAAB and trades; for the current season also playoff and title odds, luck, who each team has relied on, the league's top 20 starters, the best pickups, and how the forecasts are doing |
 | `user.html` (Managers) | How's my team doing, and how have I done? | With no username, a list of this season's managers. With `?username=<sleeper name>`, that manager's season so far (record against expected wins, luck, playoff and title odds, each week against its projection, who they've relied on, pickups) above their career history |
 | `alltime.html` (History) | Who's been best over the years? | Rankings and champions across every season (MFL 2016–2019, Yahoo 2020–2021, Sleeper 2022 on) |
+| `findings.html` (Findings) | What have we learned about how this league works? | Four plain-language findings from the writeups, each with its caveat and a link to the PDF |
 | `draft-report.html` (Draft) | How did the draft go? | Projected Week 1 lineups with 80% intervals, win probabilities, reaches and position rankings |
 | `wrapped.html?manager=<sleeper name>` (Wrapped) | How did the season end? | 2025 Season Wrapped, a scrolling recap for each manager |
 | `draft.html` | (draft day only) | Live draft board, not in the nav |

@@ -1,0 +1,107 @@
+<!DOCTYPE HTML>
+<html>
+	<head>
+		<title>Findings - Fantasy League Dashboard</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/dashboard.css" />
+		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
+	</head>
+	<body class="is-preload">
+		<div id="page-wrapper">
+
+			<!-- Header -->
+				<header id="header">
+					<h1 id="logo"><a href="index.html">Fantasy Dashboard</a></h1>
+					<nav id="nav">
+						<ul>
+							<li><a href="index.html">This Week</a></li>
+							<li><a href="weekly.html">Recaps</a></li>
+							<li><a href="season.html">Season</a></li>
+							<li><a href="user.html">Managers</a></li>
+							<li><a href="alltime.html">History</a></li>
+							<li><a href="findings.html">Findings</a></li>
+							<li><a href="draft-report.html">Draft</a></li>
+							<li><a href="wrapped.html" class="button primary">2025 Wrapped</a></li>
+						</ul>
+					</nav>
+				</header>
+
+			<!-- Main -->
+				<div id="main" class="wrapper style1">
+					<div class="container findings">
+						<header class="major">
+							<h2>Findings</h2>
+							<p>What the numbers say about how this league works</p>
+						</header>
+
+						<p class="note">These come from the writeups linked below, which use the four Sleeper seasons, 2022–2025. They'll be refreshed with 2026 after the championship. For this season as it happens, see <a href="season.html">Season</a>.</p>
+
+						<section class="finding">
+							<h3>1. Week to week, it's mostly luck</h3>
+							<p>A manager's lasting quality accounts for about <strong>4%</strong> of the variation in our weekly scores; the rest is week-to-week noise. A manager one standard deviation better than average wins only <strong>55.7%</strong> of weeks. Across 252 public Sleeper leagues the typical share is 29%, where the same edge wins 67.6% of weeks.</p>
+							<p class="caveat">Part of that gap is effort, not skill. Dropping each public league's two lowest-scoring teams cuts the typical share from 29% to 16%, and their worst teams score 80% of the league average against 93% here. Our league has fewer checked-out teams, so luck decides more.</p>
+							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>: 770 manager-weeks here, 252 leagues for comparison. This season's luck table is on <a href="season.html#dive-luck">Season</a>.</p>
+						</section>
+
+						<section class="finding">
+							<h3>2. The draft decides seasons</h3>
+							<p>Of the three things a manager controls, the draft matters most. One standard deviation of draft value is worth about <strong>1.2 wins</strong> a season, lineup choices about 0.5, and waiver pickups about 0.3. Together they explain 38% of season records; the other 62% is schedule, injuries and luck.</p>
+							<p class="caveat">Drafting doesn't carry over between eras of the league: a manager's draft value in one era says almost nothing about the next (r = −0.16, 95% interval −0.67 to +0.46). A good draft looks more like a draft that worked than a lasting skill.</p>
+							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/two_ways_to_lose.pdf">two_ways_to_lose</a> (56 manager-seasons) and <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>.</p>
+						</section>
+
+						<section class="finding">
+							<h3>3. Early-round busts are mostly injuries</h3>
+							<p>Of the 36 picks in rounds 1–4 that blew up from 2022 to 2025, <strong>26 were injuries</strong>: 72%, with a 95% interval of 56–84%. Among early-round running backs, receivers and tight ends, players under 25 busted 23% of the time (77 picks), against 8% for ages 25–28 (89 picks).</p>
+							<p class="caveat">The age bands were chosen after looking at the data, across about twenty comparisons, so treat the age pattern as a hypothesis. The 2026 draft is the test.</p>
+							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/why_we_suck.pdf">why_we_suck</a>.</p>
+						</section>
+
+						<section class="finding">
+							<h3>4. Measurable habits barely predict a season</h3>
+							<p>Six things we can measure about each manager predict only <strong>6%</strong> of a season's win rate when tested on seasons the model hasn't seen. Even a perfect model would top out around 23%, because a 14-game season is mostly coin flips.</p>
+							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/manager_ranks.pdf">manager_ranks</a>.</p>
+						</section>
+
+						<section class="finding">
+							<h3>5. How the weekly forecasts are doing</h3>
+							<p>Every Thursday before kickoff the site locks a win probability and an 80% scoring range for every team, then grades them once the games are played. The running record is on <a href="season.html#dive-forecasts">Season</a>.</p>
+						</section>
+
+						<section class="finding">
+							<h3>Read the writeups</h3>
+							<ul class="writeup-list">
+								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>: how much of a weekly score is the manager, here and in 252 public leagues. The main paper; start here.</li>
+								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/two_ways_to_lose.pdf">two_ways_to_lose</a>: draft, pickups and lineups, and two managers who fall short in different ways.</li>
+								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/why_we_suck.pdf">why_we_suck</a>: are early busts bad judgment or injuries?</li>
+								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/manager_ranks.pdf">manager_ranks</a>: how well six measurable habits predict a season.</li>
+								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/manager_detail.pdf">manager_detail</a>: the picks and claims behind two managers' numbers.</li>
+								<li><a href="https://github.com/mikeion/fatman-fantasy/tree/main/writeups#readme">The overview</a>: every writeup, the models behind the site, and ideas for what to study next.</li>
+							</ul>
+						</section>
+					</div>
+				</div>
+
+			<!-- Footer -->
+				<footer id="footer">
+					<ul class="copyright">
+						<li>&copy; Fantasy League Dashboard</li><li>Design: <a href="http://html5up.net">HTML5 UP</a></li>
+					</ul>
+				</footer>
+
+		</div>
+
+		<!-- Scripts -->
+			<script src="assets/js/jquery.min.js"></script>
+			<script src="assets/js/jquery.scrolly.min.js"></script>
+			<script src="assets/js/jquery.dropotron.min.js"></script>
+			<script src="assets/js/jquery.scrollex.min.js"></script>
+			<script src="assets/js/browser.min.js"></script>
+			<script src="assets/js/breakpoints.min.js"></script>
+			<script src="assets/js/util.js"></script>
+			<script src="assets/js/main.js"></script>
+
+	</body>
+</html>
