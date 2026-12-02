@@ -1,10 +1,10 @@
 # Writeups
 
-Statistical writeups about our league: fourteen teams, half-PPR, head-to-head, running since 2016 (MyFantasyLeague 2016–19, Yahoo 2020–21, Sleeper since 2022). All five were written in September 2026 from data through 2025. The plain-language version of what they found is the site's [Findings](https://fatmanfantasy.netlify.app/findings.html) page. Most use the four Sleeper seasons, weeks 1–14, because only Sleeper keeps every pick, lineup and failed waiver bid.
+Statistical writeups about our league: fourteen teams, half-PPR, head-to-head, running since 2016 (MyFantasyLeague 2016–19, Yahoo 2020–21, Sleeper since 2022). All four were written in September 2026 from data through 2025. The plain-language version of what they found is the site's [Findings](https://fatmanfantasy.netlify.app/findings.html) page. Most use the four Sleeper seasons, weeks 1–14, because only Sleeper keeps every pick, lineup and failed waiver bid.
 
 ## Reading and rebuilding
 
-Each writeup is a `.pdf` with its `.tex` source beside it, and GitHub renders the PDFs in the browser. Three are generated: a script writes the `.tex` and runs `pdflatex` twice (you need the `plex-sans` LaTeX package). The other two are hand-written LaTeX with numbers copied from scripts' printed output; rebuild them with `pdflatex <name>.tex` here.
+Each writeup is a `.pdf` with its `.tex` source beside it, and GitHub renders the PDFs in the browser. Two are generated: a script writes the `.tex` and runs `pdflatex` twice (you need the `plex-sans` LaTeX package). The other two are hand-written LaTeX with numbers copied from scripts' printed output; rebuild them with `pdflatex <name>.tex` here.
 
 The API caches the scripts read are gitignored, so on a fresh clone run these from `data-extraction/` in order (standard library only, public Sleeper API):
 
@@ -14,7 +14,6 @@ python3 draft_grades.py      # value of every pick -> output/draft_grades.json
 python3 predict_quality.py   # ridge model -> output/predict_quality.json
 python3 make_onepager.py     # writes and compiles manager_ranks.tex
 python3 manager_pages.py     # writes and compiles manager_detail.tex
-python3 make_gordon_page.py  # writes and compiles why_we_suck.tex
 ```
 
 One gap: several of these read `output/sleeper/weekly_stats_byweek.json` (per-week points, 2022–2025), and no committed script writes it. `extend_draft_history.py` writes the same structure for 2016–18 and is the template.
@@ -27,7 +26,6 @@ Read `good_manager` first. It measures how much of a weekly score is persistent 
 |---|---|---|---|---|
 | `good_manager` | How much of a weekly score is persistent manager quality, and does that depend on the league? | ICC 0.039 here pooled (median 0.110 season by season); median 0.294 across 252 public leagues | This league 2022–2025: 770 manager-weeks, 798 picks, 1,089 waiver auctions; 252 Sleeper leagues, 2025; MFL 2016–17 drafts | `variance_budget.py`, `crawl_leagues.py`, `multileague_icc.py`; hand-written |
 | `two_ways_to_lose` | Which of draft, acquisition and lineup explains wins, and where do two managers fall short? | Wins per SD: draft +1.19, lineup +0.54, waivers +0.33; R² = 0.378 | 56 manager-seasons, 2022–2025 | Partly traced, see below |
-| `why_we_suck` | Are early-round busts misjudgment or injury, and does anything predict them? | 26 of 36 early busts were injuries; early RB/WR/TE picks under 25 bust 23% of the time against 8% at 25–28 | 798 Sleeper picks, 2022–2025 | `make_gordon_page.py` |
 | `manager_ranks` | How well do six measurable behaviours predict a season's wins? | 6% of variance out of sample, against a ceiling near 23% | 56 manager-seasons, 14 managers ranked | `predict_quality.py`, `make_onepager.py` |
 | `manager_detail` | Which picks and claims produced two managers' numbers? | Lists, no single estimate | Sleeper picks and FAAB claims, 2022–2025 | `manager_pages.py` |
 
@@ -35,7 +33,7 @@ In `good_manager`, σ̂ = 22.4 points against τ̂ = 4.5 for this league. A mana
 
 In `two_ways_to_lose`, waiver production has raw r = +0.01 with wins and partial r = +0.25 once draft value is held fixed, since a failed draft forces a manager onto the wire. It profiles `Gordonulus` (early-round bust rate 38%, league 16%) and `mikeion` (10.3 claims a season, league mean 30.3). Its points-per-FAAB-dollar column counts all points after a claim, started or not, while `manager_ranks` counts started weeks only, so they disagree (4.1 against 0.9 for the same manager). No single script produces it. The z-score table matches `manager_profile.py` exactly (its tracked output); the per-pick draft figures match `output/draft_grades.json` as `scouting_report.py` prints them; the claim win rate and price per claim match `faab_auctions.py`. The regression table is reproduced by least squares of wins on the standardized draft, lineup and waiver columns of `output/what_wins.json`, but no committed script fits it or the partial correlations.
 
-`why_we_suck` is a one-page narrative written to one manager. Injuries are 72% of early busts (95% interval [56%, 84%]); the under-25 bust ratio is 3.0 [1.3, 6.7], permutation p = 0.008 from 200,000 shuffles. The page warns the age bands were chosen after looking, across about twenty comparisons. Only its pick table is computed; the other numbers are fixed text in the script, and the Bonferroni sentence starts from p = 0.005, which does not match the 0.008.
+The early-bust numbers on the Findings page (26 of 36 early busts were injuries, 72%, 95% interval [56%, 84%]; early running backs, receivers and tight ends under 25 busting 23% of the time against 8% at 25–28) came from a one-page letter written to one manager, removed from the repo on 2026-12-01 (it remains in git history). Its numbers were typed into that script rather than computed, so they get rebuilt as a league-wide analysis in the January refresh.
 
 `manager_ranks` fits a ridge regression of season wins on six behaviours and scores it by leave-one-out cross-validation. The ceiling comes from season win rates: SD 0.152, of which a fair coin over fourteen games gives 0.134, leaving 0.072 for real differences. The six columns reach 6% (11% against points scored). These prose figures are typed into `make_onepager.py`; only the table and counts regenerate.
 
@@ -81,7 +79,7 @@ After the championship, 2026 is the fifth Sleeper season. Seasons and league IDs
 
 ### Test the under-25 bust finding on the 2026 draft (small, good entry point)
 
-`why_we_suck` says "the real test is whether it holds in 2026." 2026 outcomes were unknown when that was written, so the 2026 picks are a holdout. Fix the age bands and bust threshold in advance, then compare 2026 bust rates by band with an exact or permutation interval.
+The age pattern above was chosen after looking at the data, and the letter it came from said the real test is whether it holds in 2026. 2026 outcomes were unknown then, so the 2026 picks are a holdout. Fix the age bands and bust threshold in advance, then compare 2026 bust rates by band with an exact or permutation interval.
 
 ### Weekly manager quality with partial pooling (small to medium, good entry point)
 
@@ -89,7 +87,7 @@ Shrink each manager's running mean toward the league mean with weight $n\tau^2/(
 
 ### Pin down the `two_ways_to_lose` pipeline (small)
 
-Write one script that prints every number in the writeup, starting from the matches above, and a writer for `weekly_stats_byweek.json`. Also compute the prose numbers in `make_onepager.py` and `make_gordon_page.py` and fix the p = 0.005 versus 0.008 mismatch.
+Write one script that prints every number in the writeup, starting from the matches above, and a writer for `weekly_stats_byweek.json`. Also compute the prose numbers in `make_onepager.py`, and rebuild the early-bust analysis as its own league-wide script.
 
 ### 2026 forecast retrospective (medium)
 
