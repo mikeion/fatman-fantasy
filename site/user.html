@@ -76,6 +76,9 @@
 				const username = urlParams.get('username') || urlParams.get('id');
 
 				if (username) {
+					// name the page now; the career section below takes a few seconds to load
+					document.getElementById('user-name').textContent = USERNAME_TO_NAME[username.toLowerCase()] || username;
+					document.getElementById('user-subtitle').textContent = 'Loading career record...';
 					renderUserProfile(username);
 				} else {
 					// No manager chosen: this is the Managers page. assets/js/dive.js lists this season's managers.

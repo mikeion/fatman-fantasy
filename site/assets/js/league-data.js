@@ -224,7 +224,10 @@ function combineTeamData(rosters, users) {
             rosterId: roster.roster_id,
             userId: roster.owner_id,
             username: user?.display_name || user?.username || 'Unknown',
-            teamName: user?.display_name || user?.metadata?.team_name || 'Unknown Team',
+            // teamName labels the manager everywhere on the Season page (first name, like the rest of the site);
+            // team is the Sleeper team name, shown in the standings tables
+            teamName: getDisplayName({ username: (user?.display_name || '').toLowerCase(), name: user?.display_name || 'Unknown' }),
+            team: user?.metadata?.team_name || user?.display_name || 'Unknown Team',
             wins: roster.settings.wins,
             losses: roster.settings.losses,
             ties: roster.settings.ties || 0,
@@ -253,7 +256,7 @@ function renderStandings(teams) {
             <tr>
                 <td>${index + 1}</td>
                 <td><strong>${team.teamName}</strong></td>
-                <td>${team.username}</td>
+                <td>${team.team}</td>
                 <td>${record}</td>
                 <td>${team.pointsFor.toFixed(2)}</td>
                 <td>${team.pointsAgainst.toFixed(2)}</td>
@@ -275,7 +278,7 @@ async function renderPostseason(teams) {
     teams.forEach((t, i) => { byUser[(t.username || '').toLowerCase()] = { ...t, seed: i + 1 }; });
     const record = (t) => `${t.wins}-${t.losses}${t.ties > 0 ? `-${t.ties}` : ''}`;
     const row = (finish, t) => `<tr><td>${finish}</td><td>${getDisplayName({ username: (t.username || '').toLowerCase(), name: t.username })}</td>` +
-        `<td>${t.teamName}</td><td>${record(t)}</td><td>${t.seed}</td></tr>`;
+        `<td>${t.team}</td><td>${record(t)}</td><td>${t.seed}</td></tr>`;
 
     if (leagueData.status === 'complete') {
         let results = null;
