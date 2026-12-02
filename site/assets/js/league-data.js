@@ -806,14 +806,14 @@ async function renderWaiverAnalysis(teams, lastCompletedWeek) {
             }
 
             if (tx.type === 'waiver') {
-                // Count both claims (transactions) and pickups (players added)
+                // Every bid is a claim; only a completed one is a pickup. Sleeper keeps failed
+                // bids as transactions with status 'failed' and the player they tried to add.
                 const addedPlayers = tx.adds ? Object.keys(tx.adds) : [];
                 const droppedPlayers = tx.drops ? Object.keys(tx.drops) : [];
 
                 if (addedPlayers.length > 0) {
-                    // Count the claim (1 per transaction)
                     teamStats[rosterId].waiverClaims++;
-                    // Count the pickups (number of players added)
+                    if (tx.status !== 'complete') return;
                     teamStats[rosterId].waiverPickups += addedPlayers.length;
 
                     waiverTransactions.push({
@@ -825,6 +825,8 @@ async function renderWaiverAnalysis(teams, lastCompletedWeek) {
                         timestamp: tx.created
                     });
                 }
+            } else if (tx.status !== 'complete') {
+                return;
             } else if (tx.type === 'free_agent') {
                 // Count actual players added (not just number of transactions)
                 const addedPlayers = tx.adds ? Object.keys(tx.adds) : [];
