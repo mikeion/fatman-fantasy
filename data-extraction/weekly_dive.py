@@ -59,7 +59,7 @@ def say(msg):
 class Season:
     """Everything the dive needs from Sleeper, fetched once per run."""
 
-    def __init__(self, league_id=LEAGUE_ID):
+    def __init__(self, league_id=LEAGUE_ID, snapshots=SNAPSHOTS):
         self.league_id = league_id
         self.state = fetch(f"{API}/state/nfl")
         self.league = fetch(f"{API}/league/{league_id}")
@@ -99,7 +99,7 @@ class Season:
         archive = ARCHIVE / f"{self.season}.json"
         self.archive = json.loads(archive.read_text())["rows"] if archive.exists() else {}
         self.snapshots = {}
-        for path in SNAPSHOTS.glob(f"{self.season}_w*.json"):
+        for path in snapshots.glob(f"{self.season}_w*.json"):
             snap = json.loads(path.read_text())
             self.snapshots[snap["week"]] = snap
 
@@ -569,8 +569,10 @@ def main():
     ap.add_argument("--odds", action="store_true", help="compute playoff odds for --week even if it isn't the latest")
     ap.add_argument("--league", default=LEAGUE_ID, help="Sleeper league id (default: the current season's)")
     ap.add_argument("--out", type=Path, default=DIVES, help="output folder (default: the site's dives folder)")
+    ap.add_argument("--snapshots", type=Path, default=SNAPSHOTS,
+                    help="folder of locked Thursday forecasts to grade (default: the site's weeks folder)")
     args = ap.parse_args()
-    S = Season(args.league)
+    S = Season(args.league, args.snapshots)
     if not S.scored:
         say("no scored weeks yet"); return
     latest = S.scored[-1]

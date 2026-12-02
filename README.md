@@ -36,7 +36,7 @@ Nobody has to do anything during the season. Three things keep the site current:
 
 1. **Every page load.** Scores, standings, matchups, rosters and transactions are fetched from Sleeper when someone opens a page, so they're as fresh as Sleeper is.
 2. **Thursday 13:00 UTC (9am Eastern), GitHub Actions.** `.github/workflows/weekly-snapshot.yml` runs `archive_projections.py` to save the latest Sleeper projections, then `week_report.py` to lock this week's projections, 80% intervals and win probabilities into `assets/data/weeks/<season>_w<week>.json`. That file is what the homepage's win probabilities and the Forecasts page read.
-3. **Tuesday 13:00 UTC, same job.** Runs `archive_projections.py` to record the final stat lines from the week just played, then `weekly_dive.py` to build that week's analysis into `assets/data/dives/<season>_w<week>.json`: forecast grading, luck, playoff and title odds, starters and pickups. Recaps, Season, Managers and This Week all read it.
+3. **Tuesday 13:00 UTC, same job.** Runs `archive_projections.py` to record the final stat lines from the week just played, then `weekly_dive.py` to build that week's analysis into `assets/data/dives/<season>_w<week>.json`: forecast grading, luck, playoff and title odds, starters and pickups. Recaps, Season, Managers and This Week all read it. Both days also run `extract_sleeper_playoffs.py`, which adds the season's final places to `assets/data/sleeper_playoff_results.json` (read by Season and History) once Sleeper marks the league complete.
 
 When steps 2 or 3 change any data, the job commits it to `main` as `snapshot-bot`, and Netlify deploys that commit like any other push. GitHub often starts scheduled jobs several hours late (recent runs started between 21:00 and 23:00 UTC), which is still before Thursday's game. To run it by hand, go to **Actions → Weekly projections snapshot → Run workflow**; a manual run does both the archive and the weekly lock.
 
@@ -87,6 +87,8 @@ python3 draft_report.py          # writes site/assets/data/draft_report.json
 python3 week_report.py           # locks this week's projections, intervals and win probabilities
 python3 weekly_dive.py           # analysis for the last scored week (--week N for one week, --all for the season)
 python3 weekly_dive.py --league <past league id> --out <scratch dir> --all   # dry run on a past season; --week N --odds for odds as of week N
+python3 week_report.py 15 --league <past league id> --out <scratch dir>   # lock a past week into a scratch folder; grade it with weekly_dive.py --snapshots <scratch dir>/weeks
+python3 extract_sleeper_playoffs.py   # final places for every finished season
 ```
 
 The scheduled job already runs these, so you only need them locally if you're changing how they work.

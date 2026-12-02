@@ -54,3 +54,33 @@ Every check of `data-extraction/weekly_dive.py` so far used regular-season weeks
 **Not exercised, to watch live:**
 - Forecast grading in playoff weeks: 2025 has no locked snapshots. Consolation games have forecasts too, so they will be graded alongside bracket games.
 - `week_report.py` on a playoff Thursday (first run 2026-12-17): teams without a matchup are grouped and skipped, judging from the code; not run on real data.
+
+## Part 2: the Thursday forecasts in playoff weeks (2026-12-02)
+
+**Intent.** The first part left `week_report.py` untested on playoff weeks. A missed Thursday lock can't be recovered once games kick off, so it's the riskiest piece left. Sleeper's 2025 matchups show what to expect: in weeks 15 and 17, two teams had no game and a `matchup_id` of null. `week_report.py` groups teams by `matchup_id` and then sorts the groups, and Python can't compare null with a number, so the week 15 lock (Thursday 2026-12-17) would crash. If it didn't crash, the two idle teams would be paired as a made-up game. The homepage has the same flaw: it pairs the two null teams into a matchup card.
+
+**Files to change.**
+- `data-extraction/week_report.py`: skip teams without a game; `--league` and `--out` so a past season's week can be locked into a scratch folder; use the league's own season rather than the NFL's current one (the same thing for the live league).
+- `data-extraction/weekly_dive.py`: `--snapshots <dir>` so the dry run can grade scratch locks.
+- `site/assets/js/dashboard.js`: build matchup cards only from teams with a game.
+- Added while working (same goal, found in step 4): `dashboard.js` also labels playoff-week cards from Sleeper's brackets, stays on the championship week once the season is over, and shows In/Out in the Playoffs column once the field is set; `dashboard.css` styles the labels. `extract_sleeper_playoffs.py` joins the weekly job (`.github/workflows/weekly-snapshot.yml`), so the Season and History pages get 2026's final places without a manual run; `README.md` describes both.
+
+**Order of work.**
+1. Add `--league`/`--out` to `week_report.py` and lock 2025 week 15 into a scratch folder. Verified by: it crashes with the sort error (the failing test).
+2. Skip teams without a game. Verified by: 2025 weeks 13–17 lock with 7, 7, 6, 7 and 6 games, and no idle team gets a win chance.
+3. Grade the scratch locks with `weekly_dive.py --league <2025> --snapshots <scratch>/weeks --all`. Verified by: every built-in check passes; playoff weeks are graded, consolation games included; luck still stops at week 14.
+4. Homepage on a scratch copy of the site, 2025 weeks 15–17: no card pairs the two idle teams. Verified by headless load: card counts 6, 7, 6.
+5. Live 2026, without locking anything early (a default run today would lock week 13 a day before the scheduled job): `week_report.py 12` still refuses to overwrite the week 12 lock; `week_report.py --out <scratch>` for week 13 gives 7 games and 14 teams; a default `weekly_dive.py` run changes only timestamps.
+
+### Results, part 2 (2026-12-02)
+
+1. **Failing test:** `week_report.py 15 --league 1257482235834028032 --out <scratch>` stopped with `TypeError: '<' not supported between instances of 'NoneType' and 'int'` at `sorted(games.items())`. Without the fix, the Thursday 2026-12-17 lock would have crashed.
+2. **Fix:** teams without a `matchup_id` are left out of the lock. 2025 weeks 13–17 now lock with 7, 7, 6, 7 and 6 games (14, 14, 12, 14 and 12 teams); every locked team has an opponent and a win chance.
+3. **Grading the scratch locks:** every built-in check passed on 2025 weeks 1–17. Weeks 13–17 grade 33 games and 66 team-weeks, consolation games included; luck stays at 98 games after week 14; the two idle teams have no profile entry for their week off; the champion is Nick. (2025's locks use today's archived projections, so the Brier scores aren't a real backtest.)
+4. **Homepage, scratch copy pointed at 2025:** weeks 15, 16 and 17 show 6, 7 and 6 cards, each labelled as Sleeper's brackets have it: four quarterfinals and two Sacko-bracket games in week 15; two semifinals, two placement games and three Sacko-bracket games in week 16; the championship (Nick 132.5, Ryan 131.1), 3rd, 5th and 7th place games, the Sacko game and one Sacko-bracket game in week 17. The idle teams are named under the cards (Josh and Sam in week 15, Gordon and Robert in week 17). With the week 14 odds, the Playoffs column reads In for the eight playoff teams and Out for the rest. The page opens on week 17 with "Season complete". The only error is the missing favicon, which predates this work.
+5. **Live 2026:** `week_report.py 12` refused to overwrite the week 12 lock and left it and `week_report.json` byte-identical; week 13 locked into a scratch folder only (7 games, 14 teams). The committed and the new `weekly_dive.py`, run on the same Sleeper data, give identical output apart from timestamps. Both differ from the committed week 12 file by up to 0.047 in seed probabilities, because this morning's waivers changed rosters; that rebuild was discarded, since Tuesday's job will make the real one. The live homepage for weeks 12–13 is unchanged: no labels, percentages in the Playoffs column.
+
+**Also found and fixed:**
+- After the final the homepage fell back to week 14, and during week 18 it would have shown an empty week. It now stays on the championship week.
+- Home's Playoffs column would have read 99%+ and 0% once the field was set; it now reads In and Out, like the other pages.
+- Final places for the Season and History pages came from a script run by hand, which stopped at 2025 and wrote outside the site. `extract_sleeper_playoffs.py` now covers every Sleeper season (from `draft_report.py`'s `LEAGUE_ID` and `HISTORY`), records a season only once Sleeper marks its league complete (before that, a 0-0 championship game would name a champion), writes straight to `site/assets/data/`, and runs in the weekly job without being able to fail it. Rerun today, it reproduced 2022–2025 exactly and skipped 2026.

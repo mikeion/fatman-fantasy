@@ -1,19 +1,20 @@
 # Handoff: playoff readiness of the weekly analysis
 
-Updated 2026-12-02 by Claude Code. Branch: main. Last check: 2025 dry run `weekly_dive.py` weeks 1–17 → every built-in check passed; title odds as of week 16 = Ryan 51% / Nick 49% (Sleeper's real final); headless loads of the 2025 playoff weeks and the live 2026 pages → no page errors.
+Updated 2026-12-02 by Claude Code. Branch: main. Last checks: 2025 locks for weeks 13–17 → 7/7/6/7/6 games; `weekly_dive.py` on 2025 with those locks → every built-in check passed, 33 playoff-stretch games graded; headless homepage on 2025 weeks 14–17 → labels match Sleeper's brackets, no errors beyond the old favicon 404; committed vs new `weekly_dive.py` on today's data → identical apart from timestamps.
 
 ## Done
-- `data-extraction/weekly_dive.py`: `--league`, `--out`, `--odds` for dry runs; full 18 weeks for a finished season; bracket results count only once their round is played; dives now carry `playoff_round` and `champion`.
-- `site/assets/js/dive.js`: settled playoff stages show In/Out/Won/Lost and the real seed; eliminated teams read "Out"; season-over text after the final; Recaps names the playoff round.
-- Results and the four fixes are logged in `plan.md` here.
+- `data-extraction/week_report.py`: teams without a game are skipped (the week 15 lock would have crashed); `--league`/`--out` for dry runs.
+- `data-extraction/weekly_dive.py`: `--snapshots`, plus part 1's `--league`/`--out`/`--odds`, bracket results by round, `playoff_round` and `champion`.
+- `site/assets/js/dashboard.js`: playoff cards labelled from the brackets; idle teams named; stays on the championship week after the season; In/Out in the Playoffs column.
+- `data-extraction/extract_sleeper_playoffs.py` runs in the weekly job and adds 2026's final places once Sleeper marks the league complete.
+- Both parts are logged in `plan.md` here.
 
 ## Unverified
-- Forecast grading of playoff weeks (2025 had no locked snapshots). Consolation games will be graded with bracket games.
-- `week_report.py` on a playoff Thursday (first: 2026-12-17).
-- The live scheduled runs: Tue 2026-12-08 builds week 13; Tue 2026-12-15 builds week 14 (field set, first "In/Out" display); Tue 2026-12-22 builds week 15.
+- The live scheduled runs: Thu 2026-12-03 locks week 13; Tue 2026-12-08 builds week 13; Tue 2026-12-15 builds week 14 (field set, first In/Out); Thu 2026-12-17 is the first playoff lock (expect 6 games and 12 teams); Tue 2026-12-22 grades round 1.
+- When Sleeper marks the 2026 league complete. If it's days after the final, the final places appear on the next run after that.
 
 ## Doubt this
-- The max-points diagnostic disagrees with Sleeper more in 2025 (6 of 14 teams match, gap up to 34.6) than in 2026 (9 of 14, 6.5). Sleeper's rule for its max points is unknown.
+- The max-points diagnostic still disagrees with Sleeper more in 2025 (6 of 14 teams, gap 34.6) than in 2026 (9 of 14, 6.5). Bench points don't depend on it.
 
 ## Next
-- On Tue 2026-12-15 (after week 14), check Forecasts and a couple of profiles show the playoff field as In/Out with real seeds, then do the same after week 15 for "Won/Lost".
+- Thu 2026-12-17: check the homepage shows 6 labelled cards and names the two teams without a game, and that `weeks/2026_w15.json` exists.

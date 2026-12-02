@@ -12,7 +12,15 @@ prediction of record: once the week is played it is not rewritten.
 
 Uses the starters each manager has actually set. A slot left empty or filled
 with a player on bye projects to zero, which is the honest number.
+
+  python3 week_report.py             lock this NFL week
+  python3 week_report.py 7           lock week 7 (refuses if it's already locked)
+  python3 week_report.py 7 --force   overwrite a lock (only before kickoff)
+
+--league and --out lock a past season's week into a scratch folder, for
+testing (see docs/plans/2026-12-02-playoff-readiness).
 """
+import argparse
 import datetime
 import json
 import random
@@ -27,15 +35,20 @@ DATA = HERE.parent / "site" / "assets" / "data"
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("week", nargs="?", type=int, help="week to lock (default: the current NFL week)")
+    ap.add_argument("--force", action="store_true", help="overwrite an existing lock")
+    ap.add_argument("--league", default=LEAGUE_ID, help="Sleeper league id (default: the current season's)")
+    ap.add_argument("--out", type=Path, default=DATA, help="folder for week_report.json and weeks/ (default: the site's data)")
+    args = ap.parse_args()
     rng = random.Random(2026)
     state = fetch("https://api.sleeper.app/v1/state/nfl")
-    season, week = state["season"], max(int(state["week"]), 1)
-    if len(sys.argv) > 1 and sys.argv[1].isdigit():
-        week = int(sys.argv[1])
-    league = fetch(f"https://api.sleeper.app/v1/league/{LEAGUE_ID}")
-    users = fetch(f"https://api.sleeper.app/v1/league/{LEAGUE_ID}/users")
-    rosters = fetch(f"https://api.sleeper.app/v1/league/{LEAGUE_ID}/rosters")
-    matchups = fetch(f"https://api.sleeper.app/v1/league/{LEAGUE_ID}/matchups/{week}")
+    week = args.week or max(int(state["week"]), 1)
+    league = fetch(f"https://api.sleeper.app/v1/league/{args.league}")
+    season = league["season"]
+    users = fetch(f"https://api.sleeper.app/v1/league/{args.league}/users")
+    rosters = fetch(f"https://api.sleeper.app/v1/league/{args.league}/rosters")
+    matchups = fetch(f"https://api.sleeper.app/v1/league/{args.league}/matchups/{week}")
     players = fetch("https://api.sleeper.app/v1/players/nfl")
     week_proj = projections(season, week)
     residuals = load_residuals()
@@ -51,6 +64,9 @@ def main():
     by_owner = {u["user_id"]: u for u in users}
     managers = {}
     for mu in matchups:
+        if not mu.get("matchup_id"):
+            # no game this week: in the playoffs, a team with a bye or out of both brackets
+            continue
         roster = by_roster[mu["roster_id"]]
         u = by_owner.get(roster["owner_id"]) or {}
         uname = (u.get("display_name") or "unknown").lower()
@@ -100,17 +116,17 @@ def main():
               "season": season, "week": week, "league": league["name"], "sims": SIMS,
               "calibration_seasons": CALIBRATION_SEASONS,
               "managers": sorted(managers.values(), key=lambda m: -m["p50"]), "matchups": out_games}
-    (DATA / "weeks").mkdir(parents=True, exist_ok=True)
-    locked = DATA / "weeks" / f"{season}_w{week:02d}.json"
-    if locked.exists() and "--force" not in sys.argv:
+    (args.out / "weeks").mkdir(parents=True, exist_ok=True)
+    locked = args.out / "weeks" / f"{season}_w{week:02d}.json"
+    if locked.exists() and not args.force:
         # The first snapshot is the prediction of record. Rerunning after kickoff
         # would quietly replace it with numbers that already know the scores.
         print(f"week {week} is already locked at {locked}; pass --force to overwrite", file=sys.stderr)
         return
     text = json.dumps(report, separators=(",", ":"))
-    (DATA / "week_report.json").write_text(text)
-    (DATA / "weeks" / f"{season}_w{week:02d}.json").write_text(text)
-    print(f"week {week}: {len(out_games)} matchups, {len(managers)} teams -> {DATA / 'week_report.json'}", file=sys.stderr)
+    (args.out / "week_report.json").write_text(text)
+    locked.write_text(text)
+    print(f"week {week}: {len(out_games)} matchups, {len(managers)} teams -> {locked}", file=sys.stderr)
 
 
 if __name__ == "__main__":

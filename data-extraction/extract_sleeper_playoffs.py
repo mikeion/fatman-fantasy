@@ -1,193 +1,82 @@
 #!/usr/bin/env python3
-"""
-Extract playoff results (champion, runner-up, 3rd, 4th, and Sacko) from Sleeper API
+"""Record each Sleeper season's final places (champion through 8th, and the Sacko).
 
-This script uses ACTUAL matchup scores to determine winners/losers,
-not the bracket's w/l fields which can be unreliable.
+Writes site/assets/data/sleeper_playoff_results.json, which the Season and
+History pages read. The weekly GitHub Action runs this, so the current season
+appears on its own once Sleeper marks the league complete.
+
+Winners and losers come from the actual matchup scores, not the bracket's
+w/l fields. In the losers bracket the team that loses moves on, so the loser
+of its final (p=1) takes the Sacko.
+
+A season counts only once its league is complete. Before that, the
+championship game can already have both teams and no points, and a 0-0 game
+would name a champion.
 """
-import requests
 import json
 from pathlib import Path
 
-# Sleeper league IDs (walked backward from 2025)
-LEAGUE_IDS = {
-    2022: "859910378069577728",
-    2023: "998364322315190272",
-    2024: "1124841011114168320",
-    2025: "1257482235834028032"
-}
+from draft_report import HISTORY, LEAGUE_ID, fetch
 
-def get_matchup_scores(league_id, week):
-    """Get all matchup scores for a given week"""
-    matchups = requests.get(f"https://api.sleeper.app/v1/league/{league_id}/matchups/{week}").json()
-    # Return dict of roster_id -> points
-    return {m['roster_id']: m.get('points', 0) for m in matchups}
+API = "https://api.sleeper.app/v1"
+OUT = Path(__file__).parent.parent / "site" / "assets" / "data" / "sleeper_playoff_results.json"
+PLACES = {1: ("champion", "runner_up"), 3: ("third_place", "fourth_place"),
+          5: ("fifth_place", "sixth_place"), 7: ("seventh_place", "eighth_place")}
 
-def get_winner_loser_from_scores(league_id, week, roster1, roster2):
-    """Determine actual winner/loser based on matchup scores"""
-    scores = get_matchup_scores(league_id, week)
-    score1 = scores.get(roster1, 0)
-    score2 = scores.get(roster2, 0)
 
-    if score1 > score2:
-        return roster1, roster2  # winner, loser
-    else:
-        return roster2, roster1  # winner, loser
+def parse_playoff_bracket(league_id, league):
+    year = int(league["season"])
+    start = league["settings"].get("playoff_week_start", 15)
+    owner = {r["roster_id"]: r["owner_id"] for r in fetch(f"{API}/league/{league_id}/rosters")}
+    usernames, scores = {}, {}
 
-def get_username_from_roster(league_id, roster_id):
-    """Get username for a roster ID"""
-    # Get rosters
-    rosters = requests.get(f"https://api.sleeper.app/v1/league/{league_id}/rosters").json()
-    roster = next((r for r in rosters if r['roster_id'] == roster_id), None)
+    def username(roster_id):
+        uid = owner.get(roster_id)
+        if uid and uid not in usernames:
+            usernames[uid] = (fetch(f"{API}/user/{uid}") or {}).get("username")
+        return usernames.get(uid)
 
-    if not roster:
+    def winner_loser(m):
+        week = start + m["r"] - 1
+        if week not in scores:
+            scores[week] = {x["roster_id"]: x.get("points") or 0 for x in fetch(f"{API}/league/{league_id}/matchups/{week}")}
+        a, b = m["t1"], m["t2"]
+        return (a, b) if scores[week].get(a, 0) > scores[week].get(b, 0) else (b, a)
+
+    results = {"year": year, **{k: None for pair in PLACES.values() for k in pair}, "sacko": None}
+    for m in fetch(f"{API}/league/{league_id}/winners_bracket") or []:
+        if m.get("p") in PLACES and m.get("t1") and m.get("t2"):
+            w, l = winner_loser(m)
+            win_key, lose_key = PLACES[m["p"]]
+            results[win_key], results[lose_key] = username(w), username(l)
+            print(f"    {win_key} (week {start + m['r'] - 1}): {results[win_key]} beat {results[lose_key]}")
+    for m in fetch(f"{API}/league/{league_id}/losers_bracket") or []:
+        if m.get("p") == 1 and m.get("t1") and m.get("t2"):
+            _, l = winner_loser(m)
+            results["sacko"] = username(l)
+            print(f"    sacko (week {start + m['r'] - 1}): {results['sacko']}")
+
+    if not results["champion"] or not results["runner_up"]:
+        print("  could not identify the champion and runner-up")
         return None
-
-    # Get user
-    users = requests.get(f"https://api.sleeper.app/v1/league/{league_id}/users").json()
-    user = next((u for u in users if u['user_id'] == roster['owner_id']), None)
-
-    if not user:
-        return None
-
-    # Get username from profile
-    profile = requests.get(f"https://api.sleeper.app/v1/user/{user['user_id']}").json()
-    return profile.get('username') if profile else None
-
-def parse_playoff_bracket(league_id, year):
-    """Parse playoff bracket to find champion, runner-up, 3rd, 4th, and Sacko
-
-    Uses ACTUAL matchup scores to determine winners/losers, not bracket w/l fields
-    """
-    # Get league settings for playoff week start
-    league = requests.get(f"https://api.sleeper.app/v1/league/{league_id}").json()
-    playoff_start = league['settings'].get('playoff_week_start', 15)
-
-    # Get winners and losers brackets
-    winners_url = f"https://api.sleeper.app/v1/league/{league_id}/winners_bracket"
-    losers_url = f"https://api.sleeper.app/v1/league/{league_id}/losers_bracket"
-
-    winners_resp = requests.get(winners_url)
-    losers_resp = requests.get(losers_url)
-
-    if winners_resp.status_code != 200:
-        print(f"  No playoff bracket for {year}")
-        return None
-
-    winners_bracket = winners_resp.json()
-    losers_bracket = losers_resp.json() if losers_resp.status_code == 200 else []
-
-    results = {
-        'year': year,
-        'champion': None,
-        'runner_up': None,
-        'third_place': None,
-        'fourth_place': None,
-        'fifth_place': None,
-        'sixth_place': None,
-        'seventh_place': None,
-        'eighth_place': None,
-        'sacko': None
-    }
-
-    # Parse winners bracket - look for placement markers
-    # Use ACTUAL scores to determine winner/loser
-    for matchup in winners_bracket:
-        p = matchup.get('p')  # placement indicator
-        r = matchup.get('r')  # round number
-        team1 = matchup.get('t1')
-        team2 = matchup.get('t2')
-
-        if not team1 or not team2:
-            continue
-
-        # Calculate the week this matchup occurred
-        matchup_week = playoff_start + r - 1
-
-        # Get actual winner/loser from scores
-        winner_roster, loser_roster = get_winner_loser_from_scores(league_id, matchup_week, team1, team2)
-
-        if p == 1:  # Championship game
-            results['champion'] = get_username_from_roster(league_id, winner_roster)
-            results['runner_up'] = get_username_from_roster(league_id, loser_roster)
-            print(f"    Championship (Week {matchup_week}): {results['champion']} beat {results['runner_up']}")
-
-        elif p == 3:  # 3rd place game
-            results['third_place'] = get_username_from_roster(league_id, winner_roster)
-            results['fourth_place'] = get_username_from_roster(league_id, loser_roster)
-            print(f"    3rd Place (Week {matchup_week}): {results['third_place']} beat {results['fourth_place']}")
-
-        elif p == 5:  # 5th place game
-            results['fifth_place'] = get_username_from_roster(league_id, winner_roster)
-            results['sixth_place'] = get_username_from_roster(league_id, loser_roster)
-
-        elif p == 7:  # 7th place game
-            results['seventh_place'] = get_username_from_roster(league_id, winner_roster)
-            results['eighth_place'] = get_username_from_roster(league_id, loser_roster)
-
-    # Parse losers bracket for Sacko
-    # The Toilet Bowl final (p=1 in losers bracket): LOSER gets the Sacko trophy
-    for matchup in losers_bracket:
-        p = matchup.get('p')
-        r = matchup.get('r')
-        team1 = matchup.get('t1')
-        team2 = matchup.get('t2')
-
-        if p == 1 and team1 and team2:  # Toilet Bowl final
-            matchup_week = playoff_start + r - 1
-            winner_roster, loser_roster = get_winner_loser_from_scores(league_id, matchup_week, team1, team2)
-            # LOSER gets the Sacko (last place)
-            results['sacko'] = get_username_from_roster(league_id, loser_roster)
-            print(f"    Sacko Game (Week {matchup_week}): LOSER = {results['sacko']}")
-
-    # Validate we got at least champion and runner-up
-    if not results['champion'] or not results['runner_up']:
-        print(f"  Could not identify champion and runner-up")
-        return None
-
     return results
 
+
 def main():
-    print("Extracting Sleeper playoff results...")
-
+    league_ids = [ids[0] for _, ids in sorted(HISTORY.items())] + [LEAGUE_ID]
     playoff_results = []
-
-    for year in sorted(LEAGUE_IDS.keys()):
-        league_id = LEAGUE_IDS[year]
-        print(f"\n{year} (League ID: {league_id})")
-
-        result = parse_playoff_bracket(league_id, year)
-
+    for league_id in league_ids:
+        league = fetch(f"{API}/league/{league_id}")
+        print(f"{league['season']} (league {league_id}, {league['status']})")
+        if league["status"] != "complete":
+            print("  not finished yet")
+            continue
+        result = parse_playoff_bracket(league_id, league)
         if result:
             playoff_results.append(result)
-            print(f"  Champion: {result['champion']}")
-            print(f"  Runner-up: {result['runner_up']}")
-            if result['third_place']:
-                print(f"  3rd Place: {result['third_place']}")
-            if result['fourth_place']:
-                print(f"  4th Place: {result['fourth_place']}")
-            if result['fifth_place']:
-                print(f"  5th Place: {result['fifth_place']}")
-            if result['sixth_place']:
-                print(f"  6th Place: {result['sixth_place']}")
-            if result['seventh_place']:
-                print(f"  7th Place: {result['seventh_place']}")
-            if result['eighth_place']:
-                print(f"  8th Place: {result['eighth_place']}")
-            if result['sacko']:
-                print(f"  Sacko: {result['sacko']}")
-        else:
-            print(f"  Could not determine playoff results")
+    OUT.write_text(json.dumps(playoff_results, indent=2) + "\n")
+    print(f"{len(playoff_results)} seasons -> {OUT}")
 
-    # Save to file
-    output_file = Path(__file__).parent / 'output' / 'sleeper' / 'sleeper_playoff_results.json'
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(output_file, 'w') as f:
-        json.dump(playoff_results, f, indent=2)
-
-    print(f"\n✓ Playoff results saved to {output_file}")
-    print(f"  Total years: {len(playoff_results)}")
 
 if __name__ == "__main__":
     main()

@@ -38,6 +38,14 @@ jobs:
         working-directory: data-extraction
         run: python3 week_report.py
 
+      # Adds the current season's final places once Sleeper marks the league
+      # complete; until then it rewrites the past seasons unchanged. A failure
+      # here must not stop the commit of a Thursday lock, so it can't fail the job.
+      - name: Record final places
+        continue-on-error: true
+        working-directory: data-extraction
+        run: python3 extract_sleeper_playoffs.py
+
       - name: Commit data
         run: |
           git config user.name "snapshot-bot"

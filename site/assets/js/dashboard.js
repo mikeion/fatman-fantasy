@@ -17,7 +17,9 @@ const NAMES = {
 const DEFAULT_AVATAR = 'https://sleepercdn.com/images/v2/icons/player_default.webp';
 
 let league, users, rosters, nflState, latestReport;
-let playoffOdds = null;   // username -> P(make playoffs), from the latest dive (assets/js/dive.js builds the full table on season.html)
+let playoffOdds = null;   // username -> playoff chance or In/Out, from the latest dive (assets/js/dive.js builds the full table on season.html)
+let brackets = null;      // Sleeper's winners and losers brackets, fetched the first time a playoff week is shown
+let inSeason = true;
 let currentWeek = 1;
 let selectedWeek = 1;
 const snapshotCache = {};
@@ -70,6 +72,34 @@ function teamInfo(rosterId) {
 
 const oddsText = (p) => (p >= 0.995 ? '99%+' : p > 0 && p < 0.01 ? '<1%' : pct(p));
 const record = (t) => `${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}`;
+const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+const playoffStart = () => league.settings?.playoff_week_start || 15;
+
+async function gameLabels(week) {
+	// What each playoff-week game is, from Sleeper's brackets. Keyed by the two roster ids, low-high.
+	if (week < playoffStart()) return {};
+	if (!brackets) {
+		const [w, l] = await Promise.all([
+			getJSON(`${API}/league/${LEAGUE_ID}/winners_bracket`).catch(() => []),
+			getJSON(`${API}/league/${LEAGUE_ID}/losers_bracket`).catch(() => [])
+		]);
+		brackets = { winners: w || [], losers: l || [] };
+	}
+	const r = week - playoffStart() + 1;
+	const rounds = Math.max(...brackets.winners.map(m => m.r), 1);
+	const key = (a, b) => [a, b].sort((x, y) => x - y).join('-');
+	const labels = {};
+	brackets.winners.filter(m => m.r === r && m.t1 && m.t2).forEach(m => {
+		const fromWinners = r === 1 || m.t1_from?.w;
+		labels[key(m.t1, m.t2)] = m.p === 1 ? 'Championship' : m.p ? `${ordinal(m.p)} place game`
+			: !fromWinners ? 'Placement game' : rounds - r === 1 ? 'Semifinal' : rounds - r === 2 ? 'Quarterfinal' : 'Playoffs';
+	});
+	// In the losers bracket the team that loses moves on; whoever loses the last game takes the Sacko
+	brackets.losers.filter(m => m.r === r && m.t1 && m.t2).forEach(m => {
+		labels[key(m.t1, m.t2)] = m.p === 1 ? 'Sacko game' : 'Sacko bracket';
+	});
+	return labels;
+}
 
 async function init() {
 	[league, users, rosters, nflState] = await Promise.all([
@@ -80,13 +110,18 @@ async function init() {
 	]);
 	try { latestReport = await getJSON('assets/data/week_report.json'); } catch (e) { latestReport = null; }
 
-	const inSeason = nflState.season === league.season && nflState.season_type === 'regular';
-	currentWeek = inSeason ? Math.max(1, Math.min(nflState.week, 18)) : (league.settings?.playoff_week_start || 15) - 1;
+	// The last fantasy week is the championship. After it (week 18, or once Sleeper marks the
+	// league complete) the page stays on the championship week.
+	const lastWeek = playoffStart() + Math.ceil(Math.log2(league.settings?.playoff_teams || 8)) - 1;
+	inSeason = nflState.season === league.season && nflState.season_type === 'regular' &&
+		league.status !== 'complete' && nflState.week <= lastWeek;
+	currentWeek = inSeason ? Math.max(1, nflState.week) : lastWeek;
 	selectedWeek = currentWeek;
 
 	document.getElementById('league-name').textContent = league.name;
 	document.getElementById('league-subtitle').textContent =
-		`${league.season} · ${league.total_rosters} teams · half PPR · ${inSeason ? `Week ${currentWeek}` : 'Season complete'}`;
+		`${league.season} · ${league.total_rosters} teams · half PPR · ` +
+		(!inSeason ? 'Season complete' : currentWeek >= playoffStart() ? `Week ${currentWeek} · playoffs` : `Week ${currentWeek}`);
 
 	const select = document.getElementById('week-select');
 	select.innerHTML = Array.from({ length: currentWeek }, (_, i) => i + 1)
@@ -110,9 +145,12 @@ async function showWeek(week) {
 	document.getElementById('week-next').disabled = week === currentWeek;
 	document.getElementById('week-title').textContent = `Week ${week}${week === currentWeek ? '' : ' (final)'}`;
 
-	const [games, snap] = await Promise.all([matchups(week), snapshot(week)]);
+	const [allGames, snap, labels] = await Promise.all([matchups(week), snapshot(week), gameLabels(week)]);
+	// In playoff weeks, teams with a bye or out of both brackets have no matchup id
+	const games = allGames.filter(g => g.matchup_id);
+	const idle = allGames.filter(g => !g.matchup_id).map(g => teamInfo(g.roster_id).name);
 	const played = games.some(g => g.points > 0);
-	const final = week < currentWeek || (played && league.status === 'complete');
+	const final = week < currentWeek || (played && !inSeason);
 	const note = document.getElementById('week-note');
 	if (snap) {
 		note.textContent = `Projections locked ${snap.generated.replace('T', ' ')} from each manager's starters. ` +
@@ -150,7 +188,9 @@ async function showWeek(week) {
 		const score = played
 			? `${fmt1(ga.points)} – ${fmt1(gb.points)}<small>${final ? 'final' : 'live'}</small>`
 			: `<small>vs</small>`;
+		const label = labels[[ga.roster_id, gb.roster_id].sort((x, y) => x - y).join('-')];
 		return `<div class="matchup-card">
+			${label ? `<div class="game-label${label === 'Championship' ? ' title-game' : ''}">${label}</div>` : ''}
 			<div class="teams">
 				<div class="team ${aWon ? 'winner' : ''}"><img src="${a.avatar}" alt=""><div class="who"><strong>${a.name}</strong><small>${a.team} · ${record(a)}</small></div></div>
 				<div class="score">${score}</div>
@@ -159,7 +199,8 @@ async function showWeek(week) {
 			${probBar}${verdict}
 		</div>`;
 	});
-	document.getElementById('matchup-grid').innerHTML = cards.join('') || '<p>No matchups for this week.</p>';
+	document.getElementById('matchup-grid').innerHTML = (cards.join('') || '<p>No matchups for this week.</p>') +
+		(idle.length && games.length ? `<p class="week-note idle-note">No game this week: ${idle.join(', ')}.</p>` : '');
 }
 
 async function loadPlayoffOdds() {
@@ -167,7 +208,10 @@ async function loadPlayoffOdds() {
 		const index = await getJSON('assets/data/dives/index.json');
 		const dive = await getJSON(`assets/data/dives/${index.season}_w${String(index.latest).padStart(2, '0')}.json`);
 		if (dive.league_id !== LEAGUE_ID || !dive.playoff_odds) return;
-		playoffOdds = Object.fromEntries(dive.playoff_odds.teams.map(t => [t.username, t.p_playoffs]));
+		// once the regular season is over, the field is set: say In or Out rather than 99%+ or 0%
+		const settled = dive.week >= dive.regular_season_weeks;
+		playoffOdds = Object.fromEntries(dive.playoff_odds.teams.map(t =>
+			[t.username, settled ? (t.p_playoffs > 0.5 ? 'In' : 'Out') : oddsText(t.p_playoffs)]));
 		renderStandings();
 	} catch (e) {
 		// no dive yet: the standings simply go without the odds column
@@ -180,7 +224,7 @@ function renderStandings() {
 	document.querySelector('#standings-table tbody').innerHTML = teams.map((t, i) =>
 		`<tr><td>${i + 1}</td><td><a href="user.html?username=${encodeURIComponent(t.username)}">${t.name}</a> <small style="color:#7a7b85">${t.team}</small></td>` +
 		`<td>${record(t)}</td><td>${fmt1(t.pf)}</td><td>${fmt1(t.pa)}</td>` +
-		`<td>${playoffOdds && t.username in playoffOdds ? oddsText(playoffOdds[t.username]) : ''}</td></tr>`).join('');
+		`<td>${playoffOdds && t.username in playoffOdds ? playoffOdds[t.username] : ''}</td></tr>`).join('');
 }
 
 function renderPower() {
