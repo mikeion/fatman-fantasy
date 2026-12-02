@@ -21,8 +21,8 @@ rerunning an older week keeps whatever odds its file already has.
 
 Every build checks its own arithmetic and stops if a check fails: league-wide
 luck sums to zero, all-play wins sum to n(n-1)/2 each week, each team's
-starters add up to its score, and playoff probabilities sum to the number of
-playoff spots.
+starters add up to its score (and over the season to its points for), and
+playoff probabilities sum to the number of playoff spots.
 """
 import argparse
 import collections
@@ -383,21 +383,28 @@ def players(S, week):
             best = optimal_lineup(m.get("players") or [], S.position, pp, S.slots)
             bench_total[m["roster_id"]] += max(sum(pp[p] for p, _ in best) - m["points"], 0.0)
     season_teams, all_pickups = [], []
+    league = collections.defaultdict(lambda: {"pts": 0.0, "by": []})
     for rid, by_pid in season.items():
         rows = []
         for pid, s in by_pid.items():
             acq = S.acquisition(pid, rid, s["last"])
             rows.append({"id": pid, "name": S.player_name(pid), "pos": S.position(pid), "pts": round(s["pts"], 2),
                          "starts": s["starts"], "acq": acq})
+            league[pid]["pts"] += s["pts"]
+            league[pid]["by"].append({"username": S.username(rid), "pts": round(s["pts"], 2), "starts": s["starts"], "acq": acq})
         rows.sort(key=lambda r: -r["pts"])
         picks = [r for r in rows if r["acq"]["how"] in PICKUPS]
         all_pickups += [dict(r, username=S.username(rid)) for r in picks]
-        season_teams.append({"username": S.username(rid), "top": rows[:TOP_N], "best_pickup": picks[0] if picks else None,
-                             "bench_points": round(bench_total[rid], 2)})
+        season_teams.append({"username": S.username(rid), "starters": rows,
+                             "best_pickup": picks[0] if picks else None, "bench_points": round(bench_total[rid], 2)})
     all_pickups.sort(key=lambda r: -r["pts"])
+    top_league = sorted(league, key=lambda p: -league[p]["pts"])[:20]
+    top20 = [{"id": pid, "name": S.player_name(pid), "pos": S.position(pid), "pts": round(league[pid]["pts"], 2),
+              "by": sorted(league[pid]["by"], key=lambda b: -b["pts"])} for pid in top_league]
     return {"week": {"teams": sorted(teams, key=lambda t: -t["score"]),
                      "pickup_of_week": max(pickups, key=lambda r: r["pts"]) if pickups else None},
-            "season": {"teams": sorted(season_teams, key=lambda t: t["username"]), "best_pickups": all_pickups[:10]}}
+            "season": {"teams": sorted(season_teams, key=lambda t: t["username"]), "best_pickups": all_pickups[:10],
+                       "top_starters": top20}}
 
 
 # ---------------------------------------------------------------- build
@@ -410,12 +417,19 @@ def build(S, week, with_odds):
         odds = playoff_odds(S, week, lk["teams"])
     elif path.exists():
         odds = json.loads(path.read_text()).get("playoff_odds")
+    pl = players(S, week)
+    if week <= S.reg_weeks:
+        pf = {t["username"]: t["points_for"] for t in lk["teams"]}
+        for t in pl["season"]["teams"]:
+            total = sum(r["pts"] for r in t["starters"])
+            assert abs(total - pf[t["username"]]) < 0.1, \
+                f"{t['username']}: season starter points {total:.2f} != points for {pf[t['username']]:.2f}"
     dive = {"generated": datetime.datetime.now().isoformat(timespec="minutes"),
             "season": S.season, "week": week, "league": S.league["name"],
             "regular_season_weeks": S.reg_weeks, "playoff_teams": S.playoff_teams,
             "managers": {m["username"]: m for m in S.managers.values()},
             "grading": {"week": grade(S, [week]), "season": grade(S, [w for w in S.scored if w <= week])},
-            "luck": lk, "playoff_odds": odds, "players": players(S, week)}
+            "luck": lk, "playoff_odds": odds, "players": pl}
     DIVES.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(dive, separators=(",", ":")))
     season = dive["grading"]["season"]

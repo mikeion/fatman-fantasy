@@ -10,7 +10,7 @@ For the statistics behind it (what each writeup found, which models the site use
 |---|---|
 | `index.html` | This week: live scores, win probabilities and a scorecard grading the model on past weeks |
 | `season.html` | Season View: standings, power rankings, scoring trends, waivers and FAAB, trades, and the postseason bracket |
-| `weekly.html` | Weekly recap: the week's highs and lows, then a deep dive on how the forecasts did, who has been lucky, playoff odds, and each team's top players with waiver pickups marked |
+| `weekly.html` | Weekly recap: the week's highs and lows, then a deep dive on how the forecasts did, who has been lucky, playoff odds, each team's top players with waiver pickups marked, and charts of who each team has relied on and the league's top 20 starters |
 | `alltime.html` | Dynasty rankings and champions across every season (MFL 2016–2019, Yahoo 2020–2021, Sleeper 2022 on) |
 | `user.html?username=<sleeper name>` | One manager's career profile, including playoff finishes |
 | `draft-report.html` | Post-draft report: projected Week 1 lineups with 80% intervals, win probabilities, reaches and position rankings |

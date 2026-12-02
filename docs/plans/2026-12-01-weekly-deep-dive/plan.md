@@ -64,3 +64,9 @@ Steps 1–5 are done and step 6's code is in; its live check is the Tuesday run 
 - **Step 4:** probabilities sum to 8 and to 1 per seed. With no remaining regular-season weeks (after week 14) no odds are computed and the page says the field is set.
 - **Step 5:** headless loads of weeks 1–12 show all four sections with no page errors and no NaN/undefined/null text. Screenshots were not taken: in this environment headless Chrome stopped producing frames on every page, including untouched ones, so layout needs a look on the live site.
 - **Step 6:** a manual "Run workflow" also builds the dive, which is safe because dives aren't locked (the existing caution about `week_report.py` locking the week still applies).
+
+## Addendum: starter charts (2026-12-01)
+
+Gordon sketched two charts: each team's season starter points by player, and the league's top 20 starters. Added to the Players section: the dive JSON now keeps every player each team has started (`players.season.teams[].starters`) and a league top 20 with each player's points split by the team that started him (`players.season.top_starters`). Both are drawn with Chart.js, which `weekly.html` already loads. Bars are colored by position; waiver and free-agent pickups get a white outline and a label tag; a top-20 bar splits only when more than one team started the player.
+
+New check in `weekly_dive.py`: each team's season starter points must equal its points for (regular season), or the build stops. It passes for all 14 teams in weeks 1–12. The top-20 totals match all 20 in Gordon's own export, computed independently.

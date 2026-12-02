@@ -14,6 +14,25 @@
 	const signed = (x, d = 1) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}`;
 	const tone = (x, eps = 0.25) => (x > eps ? 'pos' : x < -eps ? 'neg' : '');
 
+	const POS_COLORS = { QB: '#e8553e', RB: '#3aa357', WR: '#4a90d9', TE: '#f0a838', K: '#a66bd3', DEF: '#8a8d99' };
+	const POS_LEGEND = Object.entries(POS_COLORS).map(([p, c]) => `<span class="swatch" style="background:${c}"></span>${p}`).join(' ');
+	const PAGE_BG = '#1c1d26';
+	const charts = {};
+	let reliedChoice = null;
+	const isPickup = (acq) => !!acq && (acq.how === 'waiver' || acq.how === 'free_agent');
+	const acqText = (acq) => {
+		if (!acq) return '';
+		switch (acq.how) {
+			case 'waiver': return `waiver claim, $${acq.bid ?? 0}, week ${acq.week}`;
+			case 'free_agent': return `free-agent add, week ${acq.week}`;
+			case 'trade': return `trade, week ${acq.week}`;
+			case 'drafted': return `drafted in round ${acq.round}`;
+			default: return 'other';
+		}
+	};
+	const pickupTag = (acq) => (!isPickup(acq) ? '' : acq.how === 'waiver' ? ` · waiver $${acq.bid ?? 0}` : ' · free agent');
+	const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
 	async function getJSON(url) {
 		const res = await fetch(url);
 		if (!res.ok) throw new Error(`${res.status} ${url}`);
@@ -157,7 +176,7 @@
 			(r.vs_proj != null ? `<span class="vs ${tone(r.vs_proj, 3)}" title="projected ${f1(r.proj)}">${signed(r.vs_proj)}</span>` : '<span class="vs"></span>') + '</li>';
 		const cards = P.week.teams.map((t) => {
 			const s = season[t.username];
-			const leaders = s ? s.top.map((r) => `${esc(r.name)} ${f1(r.pts)}`).join(' · ') : '';
+			const leaders = s ? s.starters.slice(0, 3).map((r) => `${esc(r.name)} ${f1(r.pts)}`).join(' · ') : '';
 			const bp = s && s.best_pickup ? `${esc(s.best_pickup.name)}, ${f1(s.best_pickup.pts)} pts in ${s.best_pickup.starts} starts ${acqBadge(s.best_pickup.acq)}` : 'none started yet';
 			return `<div class="team-card"><div class="team-head"><strong>${who(d, t.username)}</strong>` +
 				`<small>${esc((d.managers[t.username] || {}).team || '')}</small><span class="team-score">${f1(t.score)}</span></div>` +
@@ -170,12 +189,97 @@
 		const body = `<h4>Week ${d.week}: top ${d.players.week.teams[0]?.top.length || 3} starters on each team</h4>` +
 			`<p class="note">Points, then the difference from the Thursday projection. Badges show how each player got on the roster.</p>` +
 			`<div class="team-cards">${cards}</div>` +
+			`<h4>Who each team has relied on</h4>` +
+			`<p class="note">Season points scored as a starter, through week ${d.week}. Colors show position: ${POS_LEGEND}. A white outline marks a waiver or free-agent pickup.</p>` +
+			`<div class="chart-controls"><label for="relied-team">Team</label> <select id="relied-team">` +
+			[...P.season.teams].sort((a, b) => (d.managers[a.username]?.name || '').localeCompare(d.managers[b.username]?.name || ''))
+				.map((t) => `<option value="${esc(t.username)}">${who(d, t.username)} · ${esc((d.managers[t.username] || {}).team || '')}</option>`).join('') +
+			`</select> <span id="relied-count" class="note"></span></div><div class="chart-box" id="relied-box"><canvas id="relied-chart"></canvas></div>` +
+			`<h4>League top 20 starters</h4>` +
+			`<p class="note">The 20 players with the most points as a starter on any team, labeled with who started them. A bar splits only when more than one team started that player.</p>` +
+			`<div class="chart-box" id="top20-box"><canvas id="top20-chart"></canvas></div>` +
 			`<h4>Best pickups of the season</h4><p class="note">Waiver and free-agent adds, ranked by points scored as a starter for the team that picked them up.</p>` +
 			'<div class="table-wrapper"><table class="dive-table"><thead><tr><th></th><th>Player</th><th>Manager</th><th>Starter points</th><th>Starts</th><th>How</th></tr></thead><tbody>' +
 			best + '</tbody></table></div>';
 		const math = '<p>Top performers are the starters with the most points that week; bench points are not counted. "Left on the bench" is the best legal lineup from that week\'s roster minus the score actually posted. Single-position slots take the top player at each position, and the two flex slots are searched exhaustively. Through week 12 this matches Sleeper\'s own max points exactly for 9 of 14 teams and runs at most 6.5 points higher over the season for the rest. Sleeper does not document its rule.</p>' +
+			'<p>The two season charts count only points scored while a player was in that team\'s starting lineup, so a star left on the bench gets nothing for that week. Each team\'s bars add up to its points for, which the script checks.</p>' +
 			'<p>How a player was acquired comes from the league\'s transactions: the latest waiver claim, free-agent add or trade that put him on that roster on or before the week, otherwise the draft. Waiver badges show the FAAB bid.</p>';
 		return section('dive-players', 'Players', takeaway, body, math);
+	}
+
+	// ------------------------------------------------------------ season charts (Chart.js, loaded by weekly.html)
+
+	function barChart(id, boxId, labels, datasets, n, tooltipLabel) {
+		if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+		const canvas = document.getElementById(id), box = document.getElementById(boxId);
+		if (!canvas || !box) return;
+		if (typeof Chart === 'undefined') { box.innerHTML = '<p class="note">The charts need Chart.js, which did not load.</p>'; return; }
+		box.style.height = `${n * 26 + 56}px`;
+		charts[id] = new Chart(canvas, {
+			type: 'bar',
+			data: { labels, datasets },
+			options: {
+				indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false,
+				scales: {
+					x: { stacked: true, title: { display: true, text: 'Starter points', color: '#a9abb5' },
+						grid: { color: 'rgba(255, 255, 255, 0.08)' }, ticks: { color: '#a9abb5' } },
+					y: { stacked: true, grid: { display: false }, ticks: { color: '#e0e1e6', autoSkip: false } },
+				},
+				plugins: { legend: { display: false }, tooltip: { callbacks: { label: tooltipLabel } } },
+			},
+		});
+	}
+
+	function drawRelied(d) {
+		const teams = d.players.season.teams;
+		const t = teams.find((x) => x.username === reliedChoice) || teams.find((x) => x.username === document.getElementById('relied-team')?.value) || teams[0];
+		if (!t) return;
+		const rows = t.starters.slice(0, 20);
+		const count = document.getElementById('relied-count');
+		if (count) count.textContent = t.starters.length > rows.length ? `Top ${rows.length} of the ${t.starters.length} players this team has started.` : '';
+		barChart('relied-chart', 'relied-box', rows.map((r) => `${r.pos} ${r.name}${pickupTag(r.acq)}`), [{
+			data: rows.map((r) => r.pts),
+			backgroundColor: rows.map((r) => POS_COLORS[r.pos] || '#777'),
+			borderColor: rows.map((r) => (isPickup(r.acq) ? '#ffffff' : 'transparent')),
+			borderWidth: rows.map((r) => (isPickup(r.acq) ? 2 : 0)),
+			borderSkipped: false,
+		}], rows.length, (ctx) => {
+			const r = rows[ctx.dataIndex];
+			return ` ${f1(r.pts)} pts in ${plural(r.starts, 'start')} · ${acqText(r.acq)}`;
+		});
+	}
+
+	function drawTop20(d) {
+		const rows = d.players.season.top_starters || [];
+		if (!rows.length) return;
+		const name = (u) => (d.managers[u] || {}).name || u;
+		const k = Math.max(...rows.map((r) => r.by.length));
+		const datasets = [];
+		for (let i = 0; i < k; i++) {
+			datasets.push({
+				data: rows.map((r) => (r.by[i] ? r.by[i].pts : null)),
+				backgroundColor: rows.map((r) => POS_COLORS[r.pos] || '#777'),
+				// pickups get the white outline; a bar shared by several teams gets thin page-colored seams between segments
+				borderColor: rows.map((r) => (r.by[i] && isPickup(r.by[i].acq) ? '#ffffff' : PAGE_BG)),
+				borderWidth: rows.map((r) => (r.by[i] && isPickup(r.by[i].acq) ? 2 : r.by.length > 1 ? 1 : 0)),
+				borderSkipped: false,
+			});
+		}
+		barChart('top20-chart', 'top20-box', rows.map((r) => `${r.pos} ${r.name} · ${r.by.map((b) => name(b.username)).join(' / ')}`),
+			datasets, rows.length, (ctx) => {
+				const b = rows[ctx.dataIndex].by[ctx.datasetIndex];
+				return b ? ` ${name(b.username)}: ${f1(b.pts)} pts in ${plural(b.starts, 'start')} · ${acqText(b.acq)}` : '';
+			});
+	}
+
+	function drawCharts(d) {
+		const sel = document.getElementById('relied-team');
+		if (sel) {
+			if (reliedChoice && [...sel.options].some((o) => o.value === reliedChoice)) sel.value = reliedChoice;
+			sel.addEventListener('change', () => { reliedChoice = sel.value; drawRelied(d); });
+		}
+		drawRelied(d);
+		drawTop20(d);
 	}
 
 	async function render(week) {
@@ -193,6 +297,7 @@
 		el.innerHTML = `<header class="dive-head"><h2>Week ${d.week} deep dive</h2>` +
 			`<p class="note">Built ${esc(d.generated.replace('T', ' '))} from the locked Thursday forecasts and Sleeper's final scores.</p></header>` +
 			renderGrading(d) + renderLuck(d) + renderOdds(d) + renderPlayers(d);
+		drawCharts(d);
 	}
 
 	document.addEventListener('DOMContentLoaded', () => {
