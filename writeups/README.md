@@ -19,7 +19,7 @@ One gap: several of these read `output/sleeper/weekly_stats_byweek.json` (per-we
 
 ## The writeups
 
-Read `good_manager` first. It measures how much of a weekly score is persistent manager quality (σ² = 499.5, τ² = 20.3, ρ = 0.039 over 770 manager-weeks here), then compares 252 other leagues and finds the ceiling on skill varies by league. A single-league first draft, `skill_ceiling`, was removed on 2026-12-01 because this paper replaces it; it is still in the git history.
+Read `good_manager` first. It was rewritten in plain language in December 2026, with every number unchanged and the model, estimators and validation math moved to an appendix. It measures how much of a weekly score is persistent manager quality (σ² = 499.5, τ² = 20.3, ρ = 0.039 over 770 manager-weeks here), then compares 252 other leagues and finds the ceiling on skill varies by league. A single-league first draft, `skill_ceiling`, was removed on 2026-12-01 because this paper replaces it; it is still in the git history.
 
 | File | Question | Headline | Data | Rebuilt by |
 |---|---|---|---|---|

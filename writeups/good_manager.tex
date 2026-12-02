@@ -7,229 +7,305 @@
 \usepackage{natbib}
 \usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
 \captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.45em}
 \bibliographystyle{plainnat}
 
 \title{\vspace{-2.2em}What Makes a Good Fantasy Football Manager?}
-\author{Evidence from one league over ten years and 252 leagues over one}
-\date{September 2026}
+\author{Evidence from our league over ten years and 252 other leagues over one}
+\date{December 2026 (data through the 2025 season)}
 
 \begin{document}
 \maketitle
 \vspace{-1.2em}
 
-\begin{abstract}
-\noindent Fantasy football managers hold two incompatible beliefs at once: that
-the game is mostly luck, and that some managers are reliably good. We reconcile
-them by decomposing weekly team scores into persistent manager quality and
-week-to-week noise, and deriving the probability that the better manager wins.
-We began expecting to find a low and general ceiling on skill. That is not what
-the data show. In one fourteen-team league observed over four seasons the
-intraclass correlation is $0.039$ --- a manager one standard deviation above
-average wins only $55.7\%$ of his weeks, and $0.110$ estimated season by season
---- but across 252 public leagues the median is $0.294$, where the same manager
-wins $67.6\%$. Skill content is
-therefore a property of the \emph{league}, not of the game. About half the
-difference is attributable to disengagement rather than judgment: dropping the
-two lowest-scoring managers from each league moves the median from $0.294$ to
-$0.164$, and the typical worst team scores $80\%$ of its league average against
-$93\%$ in the tightly-contested league we study in detail. Within that league,
-what most distinguishes managers is early-round draft outcomes ($r=0.805$ with
-persistent scoring) --- but draft performance does not persist across eras
-($r=-0.157$), so what looks like drafting skill is largely a draft that worked.
-The one behaviour that is both learnable and demonstrably rewarded is waiver
-claim volume.
-\end{abstract}
+\section*{The short version}
 
-\section{Introduction}
+Fantasy managers believe two things at once: the game is mostly luck, and some managers are reliably good. Both can be true, and this paper measures how much of each there is.
 
-Ask a fantasy football league who its best manager is and you will get a
-confident answer. Ask the same people whether the game is mostly luck and most
-will say yes. Both convictions are usually held by the same person, and neither
-is usually accompanied by a number.
+In our league, about 4\% of the week-to-week variation in a team's score comes from who the manager is. The other 96\% is that week's noise: injuries, matchups, a running back who breaks one long touchdown. A manager who is clearly better than average wins about 56 weeks out of 100, and it would take about seven seasons of games before their record showed it reliably.
 
-They are not, in fact, contradictory. If persistent differences in manager
-quality are small relative to week-to-week scoring noise, a real and stable
-advantage still produces a win rate near a coin flip in any single week, and a
-fourteen-game season is far too short to reveal it. Whether that describes a
-given league is an empirical question with a specific answer, and the answer
-turns out to vary enormously from league to league.
+Other leagues look very different. Across 252 public Sleeper leagues, the manager's share is typically 29\%, and the same better-than-average manager wins about 68 weeks in 100. Roughly half of that gap comes from teams that stop playing during the season, and our league doesn't have any: our worst team scores 93\% of the league average, against 80\% in the typical league.
 
-We set out to estimate the ceiling on manager skill, expecting to find it low
-and roughly universal. The first half of that was right for the league we know
-best and wrong in general. Our contributions are:
+Within our league, the managers who score the most are the ones whose early draft picks worked out. But drafting well in one era of the league tells us nothing we can detect about drafting well in the next. The one habit that is both learnable and clearly rewarded is putting in lots of small waiver claims.
 
-\begin{enumerate}
-\item A variance decomposition of weekly scores into persistent manager quality
-and noise, and a closed-form map from it to the probability that the better
-manager wins (Section~\ref{sec:methods}).
-\item Detailed estimates for one fourteen-team league over four seasons, where
-$\rho = 0.039$ and the attainable edge is very small
-(Section~\ref{sec:oneleague}).
-\item The same estimate in 252 public leagues, where the median is $0.294$ and
-the studied league sits near the 15th percentile on a like-for-like basis ---
-falsifying the hypothesis that the ceiling is general (Section~\ref{sec:many}).
-\item Evidence that roughly half of the typical league's apparent skill gap is
-disengagement rather than judgment (Section~\ref{sec:dead}).
-\item A within-league analysis of which manager behaviours track quality, and
-the finding that the strongest one does not persist across a decade
-(Sections~\ref{sec:behaviour}--\ref{sec:persistence}).
-\end{enumerate}
+The math behind every number is in the appendix.
 
-\subsection*{Related work}
+\section{Two things everyone believes}
 
-\citet{beckersun2016} formulate draft and lineup management as a mixed-integer
-program, with weekly scoring modelled bilinearly as the product of a player's
-innate ability at a statistic and his opponent's ability to defend it. Two of
-their results anchor ours. Their Table~3 reports mean absolute weekly forecast
-errors of $6.77$ points at running back against a mean of $7.46$, and $4.61$ at
-tight end against $4.72$: the typical miss is 87--98\% of the typical score.
-And when their optimizer is granted perfect knowledge of the season's outcomes,
-it wins a ten-team league $24.7\%$ of the time against a $10\%$ baseline.
-Omniscience is worth a factor of $2.5$.
+Ask a league who its best manager is and you'll get a confident answer. Ask the same people whether fantasy football is mostly luck, and most will say yes. Usually the same person believes both, and neither belief comes with a number attached.
 
-\citet{lutz2015} applies support vector regression and neural networks to six
-seasons of quarterback data, reaching a best mean absolute error of $6.22$
-points and a mean relative error of $0.42$, without materially beating the
-linear baselines he compares against.
+The two beliefs fit together if the differences between managers are small compared with how much a team's score bounces around from week to week. Picture a coin that lands heads 56 times in 100. It really is a better coin than a fair one. Flip it fourteen times, though, and you'd have a hard time telling it apart from a fair coin, and a fourteen-game season is fourteen flips.
 
-Both papers ask how well weekly scores can be \emph{predicted}. We ask what the
-irreducible residual implies for the attainable edge, and we work backwards from
-realised outcomes rather than forwards from projections. We are not aware of a
-published variance budget for head-to-head fantasy football, nor of an estimate
-of how much that budget varies across leagues.
+Whether that picture describes a particular league is a question with a numerical answer, and the answer turns out to depend a lot on the league. We started out expecting to find a low ceiling on skill that looked about the same everywhere. For our league the ceiling is low. Across other leagues it varies enormously.
 
-\section{Data}\label{sec:data}
+\section{The data}\label{sec:data}
 
-\paragraph{The focal league.} A fourteen-team, half-PPR, head-to-head league
-running since 2016, with a starting lineup of QB / RB / RB / WR / WR / TE /
-FLEX / WRRB\_FLEX / K / DEF and four bench slots. It has used three platforms:
-MyFantasyLeague 2016--19, Yahoo 2020--21, Sleeper since 2022. Primary analysis
-uses the Sleeper era, from which we obtain every draft pick, every weekly matchup
-with the full starter list and per-player points, every roster, and every
-transaction \emph{including failed waiver claims with their bid amounts}. This
-gives 770 manager-weeks, 798 draft picks, and 1{,}089 reconstructable waiver
-auctions. We restrict to weeks 1--14, the fantasy regular season.
+Our league has fourteen teams, half-PPR scoring and head-to-head games, and has run since 2016. Each team starts a QB, two RBs, two WRs, a TE, a flex, a running back or receiver flex, a kicker and a defense, with four bench spots. It has lived on three platforms: MyFantasyLeague from 2016 to 2019, Yahoo in 2020 and 2021, and Sleeper since 2022.
 
-The earlier eras enter only in Section~\ref{sec:persistence}. Of those, only the
-2016--17 drafts are recoverable: 2018 returns picks with an empty player field,
-2019 returns no draft results, and the 2020--21 Yahoo export contains standings
-and matchups but no player-level data. The MyFantasyLeague seasons are also
-structurally different --- twenty franchises drafting as two \emph{independent}
-ten-team drafts from a shared player pool --- and stored no scoring rules, so
-player values there are computed in half-PPR and may not match what that league
-actually scored.
+Most of this paper uses the four Sleeper seasons, 2022 to 2025, because Sleeper keeps everything: every draft pick, every weekly matchup with each starter's points, every roster, and every transaction, including the waiver claims that failed and what was bid on them. That gives 770 manager-weeks, 798 draft picks, and 1{,}089 waiver auctions we could rebuild. Everything uses weeks 1 to 14, the fantasy regular season.
 
-\paragraph{The comparison sample.} To ask whether the focal league is typical we
-snowball-sampled public Sleeper leagues, alternating between collecting the
-leagues a known user belongs to and the members of a newly seen league, starting
-from the focal league's members. We retained completed 2025 seasons with at
-least eight managers and ten scored weeks, yielding \textbf{252 leagues}. Only
-aggregate quantities are kept: league size, scoring type, roster positions, and
-the matrix of weekly scores with managers reduced to integers. No usernames,
-team names, or league names from third-party leagues are stored or reported.
+The older seasons appear only in Section~\ref{sec:persistence}, and only in part. Just the 2016 and 2017 drafts can be recovered: MyFantasyLeague's 2018 export lists picks with no player attached, 2019 has no draft results at all, and the Yahoo export for 2020 and 2021 has standings and matchups but no player data. The MyFantasyLeague years were also set up differently. Twenty franchises drafted as two separate ten-team drafts from one shared pool of players, and the site kept no record of the scoring rules, so we scored those players in half-PPR, which may not match what that league used.
 
-This is a convenience sample reached through one league's social graph, and is
-not a random draw from all Sleeper leagues. Section~\ref{sec:limits} returns to
-what that does and does not threaten.
+To see whether our league is typical, we collected public Sleeper leagues by hopping between people and leagues: start with our own members, list the leagues they belong to, list the members of those leagues, and keep going. We kept every league that finished its 2025 season with at least eight managers and ten scored weeks, which came to \textbf{252 leagues}. For each we kept only league-wide facts (size, scoring, roster slots) and the table of weekly scores, with every manager replaced by a number. No usernames, team names or league names from those leagues are stored or reported anywhere.
 
-\section{Methods}\label{sec:methods}
+Because we found these leagues through our own members' connections, they aren't a random sample of Sleeper leagues. Section~\ref{sec:limits} says what that does and doesn't affect.
 
-\subsection{A season as an accounting identity}
+\section{Where a season's points come from}\label{sec:identity}
 
-Before any model, note that a season decomposes exactly. Let $O_m$ be the points
-manager $m$'s \emph{optimal} lineup would have scored and $S_m$ what he actually
-started. Every started player was either drafted by him or acquired later, so
-\begin{equation}
-O_m \;=\; \underbrace{D_m}_{\text{drafted starters}}
-\;+\; \underbrace{A_m}_{\text{acquired starters}}
-\;+\; \underbrace{L_m}_{\text{left on the bench}} ,
-\label{eq:identity}
-\end{equation}
-with no residual. This is arithmetic, not estimation, and it is where we begin
-because it fixes the scale of what follows.
-
-\subsection{Variance components}
-
-Let $Y_{mt}$ be the points scored by manager $m$'s starting lineup in week $t$.
-We posit
-\begin{equation}
-Y_{mt} = \mu + \alpha_m + \varepsilon_{mt}, \qquad
-\alpha_m \sim (0, \tau^2), \quad \varepsilon_{mt} \sim (0, \sigma^2),
-\label{eq:model}
-\end{equation}
-with $\alpha_m \perp \varepsilon_{mt}$, and define the intraclass correlation
-$\rho = \tau^2/(\tau^2+\sigma^2)$.
-
-We stress what $\alpha_m$ is not. It is everything that persists week to week
---- including a draft that broke well, and including a manager who has stopped
-setting his lineup. It is an upper bound on skill, not a measurement of it. Much
-of this paper is about the gap between the two.
-
-\subsection{From variance to win probability}
-
-A matchup is decided by the margin
-$D_{mm't} = (\alpha_m - \alpha_{m'}) + (\varepsilon_{mt} - \varepsilon_{m't})$.
-The talent gap enters once; the noise enters \emph{twice}, with variance
-$2\sigma^2$. Under approximate normality,
-\begin{equation}
-\Pr(m \text{ beats } m' \mid \delta) = \Phi\!\left(\frac{\delta}{\sigma\sqrt2}\right),
-\qquad \delta = \alpha_m - \alpha_{m'} .
-\end{equation}
-Writing $\delta = c\tau$ for a manager $c$ standard deviations above average and
-defining the \textbf{skill-to-noise ratio}
-\begin{equation}
-\kappa \;\equiv\; \frac{\tau}{\sigma\sqrt2} \;=\; \sqrt{\frac{\rho}{2(1-\rho)}},
-\label{eq:kappa}
-\end{equation}
-this collapses to
-\begin{equation}
-\boxed{\;\Pr(\text{win a given week}) = \Phi(c\,\kappa)\;}
-\label{eq:pk}
-\end{equation}
-The second equality in~\eqref{eq:kappa} follows from
-$\tau^2 = \rho(\tau^2+\sigma^2)$ and $\sigma^2 = (1-\rho)(\tau^2+\sigma^2)$, and
-is the reason everything downstream --- win rates, season records, the
-observation horizon --- follows from $\rho$ alone. With $n$ independent
-matchups, $W \sim \mathrm{Bin}(n, \Phi(c\kappa))$.
-
-\subsection{Estimation}
-
-Panels are unbalanced, so \eqref{eq:model} is fitted by unbalanced one-way ANOVA
-\citep{searle1992}:
-$\widehat\sigma^2 = \mathrm{MS}_W$ and
-$\widehat\tau^2 = \max\{(\mathrm{MS}_B - \mathrm{MS}_W)/n_0,\,0\}$ with
-$n_0 = (N - \sum_i n_i^2/N)/(k-1)$. The correction by $n_0$ is not cosmetic: in
-the focal league the naive between-group variance of manager means is $26.2$, of
-which $\widehat\sigma^2/\bar n = 9.5$ is sampling noise in the means themselves.
-Omitting it overstates the persistent component by a third.
-
-Intervals come from a nonparametric bootstrap resampling \emph{managers}, since
-observations cluster within manager; $B=2000$.
-
-\section{Results}
-
-\subsection{One league, in detail}\label{sec:oneleague}
-
-Applying~\eqref{eq:identity} to the focal league gives a first orientation:
+Before any statistics, a season's points split up exactly. Take the points a manager started each week and sort each starter into one of two piles: players they drafted, and players they picked up later through waivers, free agency or trades. Then add the points their best possible lineup would have gained over the one they set. The three piles add up exactly to what the best possible lineup would have scored, every week, for every manager. In our league the averages look like this:
 
 \begin{center}\small
 \begin{tabular}{lrr}
 \toprule
-& mean per season & between-manager SD \\
+& average per season & spread between managers (SD) \\
 \midrule
-$D$ \ points from drafted starters  & $1084$ & $207$ \\
-$A$ \ points from acquired starters & $418$  & $161$ \\
-$L$ \ points left on the bench      & $121$  & $41$ \\
+points from drafted starters  & $1{,}084$ & $207$ \\
+points from acquired starters & $418$  & $161$ \\
+points left on the bench      & $121$  & $41$ \\
 \midrule
-$O$ \ optimal total                 & $1623$ & \\
+best possible total           & $1{,}623$ & \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Two-thirds of a manager's ceiling comes from his draft, a quarter from the wire,
-and $7\%$ is forfeited to lineup mistakes.
+About two-thirds of a manager's best possible season comes from the draft, a quarter from players picked up during the season, and 7\% gets left on the bench. The spread column says where managers differ: by about 207 points a season in what their drafted starters score, 161 in what they get from pickups, and only 41 in what they leave on the bench.
 
-Table~\ref{tab:budget} gives the variance decomposition.
+\section{How much of a weekly score is the manager?}\label{sec:oneleague}
+
+Think of every weekly score as two numbers added together. One is the manager's own level, which stays put from week to week. The other is that week's luck, which changes every week. The question is how big the differences in the first number are compared with the swings in the second.
+
+In our league, a team's score bounces around its own average by about 22 points from week to week (a standard deviation of $22.4$). The managers' own levels are much closer together: they're spread out by about $4.5$ points a week. Put those side by side and \textbf{about 4\% of the variation in weekly scores comes from who the manager is.} The other 96\% is noise. (Statisticians call that share the intraclass correlation. Ours is $0.039$.)
+
+A head-to-head game counts the noise twice, because both teams are having a random week. The margin of a typical matchup carries about 32 points of noise ($31.6$), while the typical gap between two managers' levels is about 6 points ($6.4$).
+
+Now take a manager one standard deviation above average: about the 84th percentile, or roughly the third-best manager in a league of fourteen. That manager wins $55.7\%$ of their weeks. Over fourteen games they expect $7.79$ wins instead of 7, and they finish with a winning record only $56.6\%$ of the time.
+
+So a single season's record is only about one-third signal (its reliability is $0.362$). For a record to be 80\% signal takes about 99 weeks, which is seven seasons.
+
+With only fourteen managers to learn from, these figures are uncertain. The 95\% interval for the manager's share runs from $0.3\%$ to $6.5\%$, and for the better manager's win rate from $51.4\%$ to $57.4\%$. Table~\ref{tab:budget} in the appendix has the full set.
+
+We also asked what would happen if every manager set their best possible lineup every week, with perfect hindsight. The manager's share barely moves, from $3.9\%$ to $3.8\%$. Managers do differ at setting lineups (the best start $94.1\%$ of their best possible points and the worst $91.1\%$), but a gap of three percentage points is small next to 22 points of weekly noise. Perfect start/sit decisions for everyone would not change who wins this league.
+
+Other researchers have found the same unpredictability from the forecasting side. \citet{beckersun2016} built an optimizer for drafts and lineups, and in their Table~3 the typical miss of a weekly running back forecast is $6.77$ points against a typical score of $7.46$; for tight ends it is $4.61$ against $4.72$. The typical miss is 87\% to 98\% of the typical score. Given perfect knowledge of the whole season in advance, their optimizer won a ten-team league $24.7\%$ of the time, against 10\% by chance: knowing the future was worth a factor of $2.5$. \citet{lutz2015} applied machine learning to six seasons of quarterback data and got the typical miss down to $6.22$ points (a mean relative error of $0.42$), without doing much better than simple linear models. Those papers ask how well a weekly score can be predicted. We start from the scores that happened and ask how big an edge the leftover noise allows. As far as we know, nobody has published that breakdown for head-to-head fantasy football, or measured how much it changes from league to league.
+
+\section{Other leagues are different}\label{sec:many}
+
+We expected our league to be about typical. Across 252 public Sleeper leagues, it isn't.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+& median & middle half & 10th to 90th pct. \\
+\midrule
+manager's share & $0.294$ & $0.171$ to $0.381$ & $0.080$ to $0.456$ \\
+win rate, 1 SD above average & $0.676$ & $0.626$ to $0.710$ & $0.582$ to $0.741$ \\
+\bottomrule
+\end{tabular}
+\caption{252 public Sleeper leagues, 2025 season. ``Middle half'' is the range covering the middle 50\% of leagues. On average, weekly noise is $27.5$ points (standard deviation) and managers' levels are spread out by $17.6$ points.}
+\label{tab:many}
+\end{table}
+
+In the typical league, 29\% of weekly variation belongs to the manager, and a manager one standard deviation above average wins $67.6\%$ of their weeks instead of $55.7\%$. Only 14\% of leagues fall below 10\%.
+
+That comparison exaggerates the difference, because each of the 252 leagues is measured over one season and ours is measured over four. Measuring across four seasons treats a manager as the same person across four completely different rosters, which shrinks the manager's share. Measured one season at a time, our league's share was $14.1\%$ in 2022, $2.9\%$ in 2023, $30.2\%$ in 2024 and $7.8\%$ in 2025, a median of $11.0\%$. On that like-for-like basis \textbf{our league sits near the 15th percentile of the sample}, or the 10th using 2025 alone. That's unusual, though less extreme than the four-season figure makes it look.
+
+The gap between those two figures tells us something too. Within one season, 11\% of weekly variation is between teams. Across four seasons, only $3.9\%$ stays with the person. Most of what separates teams in a given year is that year's roster, and it doesn't follow the manager to their next team. Section~\ref{sec:persistence} reaches the same conclusion from draft records.
+
+Whatever the ceiling on skill is, it changes from league to league: between the 10th and 90th percentile leagues, the manager's share runs from 8\% to 46\%.
+
+\section{About half the difference is people who stopped playing}\label{sec:dead}
+
+Public leagues have abandoned teams. A team whose manager has stopped setting lineups scores badly every week, and the model counts that as part of the manager's level, because it lasts. Nobody would call it skill. To see how much this matters, we recomputed each league's manager share after removing its lowest-scoring teams.
+
+\begin{center}\small
+\begin{tabular}{lrr}
+\toprule
+which managers & leagues & median manager's share \\
+\midrule
+all managers                    & 252 & $0.294$ \\
+without the lowest scorer       & 252 & $0.217$ \\
+without the two lowest scorers  & 252 & $0.164$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Removing two teams per league nearly halves the typical manager's share. The scoring tells the same story: \textbf{in the median league the worst team scores 80\% of the league average, and in one league in ten it scores 62\% or less.} In our league the worst team scores 93\%, so every manager here is within 7\% of the average.
+
+Two things follow. First, a large share of what looks like manager skill in a public league is somebody who quit. Second, quitting doesn't explain our league's low number. Doing the same thing to our league moves its share only from $3.9\%$ to $3.5\%$, because there's no abandoned team to remove. With the two lowest scorers dropped everywhere, the typical league's share ($16.4\%$) is still $4.7$ times ours ($3.5\%$). Our league really is unusually close, whichever teams are dropped.
+
+\section{League rules change how much skill counts}
+
+Scoring rules go along with the manager's share in the direction you'd expect. Receptions are much steadier from week to week than touchdowns, so scoring that pays for catches should cut the weekly noise without changing much about the managers.
+
+\begin{center}\small
+\begin{tabular}{lrr}
+\toprule
+& leagues & median manager's share \\
+\midrule
+half-PPR & 48  & $0.224$ \\
+full PPR & 201 & $0.299$ \\
+\midrule
+10 teams          & 35  & $0.197$ \\
+11 or 12 teams    & 193 & $0.310$ \\
+13 or more teams  & 20  & $0.342$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Three standard-scoring leagues are left out of the scoring rows because three is too few to summarize. Across all leagues, the correlation between league size and the manager's share is $+0.138$. These are associations only. Leagues weren't assigned their rules at random, the kind of league that picks full PPR may differ in other ways, and the size pattern runs the opposite way to our league, which is in the largest size group yet has one of the smaller manager shares. Still, the pattern suggests a commissioner has some say in how much skill a league rewards.
+
+\section{What separates managers in our league}\label{sec:behaviour}
+
+Within our league, we estimated each manager's own level, pulling each estimate toward the league average in proportion to how uncertain it is, and compared it with six things we can measure about how each manager plays.
+
+\begin{center}\small
+\begin{tabular}{lr}
+\toprule
+habit & correlation with the manager's level \\
+\midrule
+value from early-round draft picks  & $+0.805$ \\
+avoiding early-round busts          & $+0.625$ \\
+lineup efficiency                   & $+0.448$ \\
+bid discipline                      & $+0.429$ \\
+waiver efficiency (points per \$)   & $+0.429$ \\
+number of waiver claims             & $+0.413$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With fourteen managers and six comparisons, treat this as a first look. The top line is also partly arithmetic. A manager's level is the lasting part of their weekly scoring, and the lasting part of a roster is mostly the players they drafted, so draft value and level are bound to move together.
+
+The waiver results stand on firmer ground, because they rest on 1{,}089 auctions instead of sixteen draft picks per manager. Across the fourteen managers, the number of claims a manager attempts per season goes with their waiver production at $r = +0.888$. The average price paid per successful claim goes against it ($r = -0.799$), and so does the share of claims a manager wins ($r = -0.369$). That last one makes sense once you think about it. A high win rate means a manager bids only when they're sure to win, and being sure costs money.
+
+To compare prices fairly, we looked only at players claimed in weeks 1 to 6, so that a late pickup's shorter time on the roster doesn't skew the result. Players won for \$0 returned $75.7$ points, and players won for \$35 or more returned $78.4$: $3.6\%$ more production for a far higher price. Points per dollar fall from $29.9$ in the \$1 to \$4 range to $1.7$ above \$35. Unspent FAAB is worth nothing at the end of the season, and a bench spot can be reused every week, so one more small claim costs almost nothing.
+
+One correction changed this section a lot. Our first pass credited a claimed player with every point they scored while on the roster. Counting only the weeks the player was started cut every manager's waiver production, by 65\% for the median manager and by anywhere from 49\% to 78\% across managers, which reshuffled the rankings.
+
+\section{Drafting well doesn't seem to last}\label{sec:persistence}
+
+If drafting is a skill, a manager who drafted well in one era of the league should tend to draft well in another. Twelve managers drafted both in 2016 and 2017 and in 2022 to 2025. The correlation between their draft scores in the two eras is $r = -0.157$, with a 95\% interval from $-0.67$ to $+0.46$. The interval is wide enough to include a fairly strong relationship in either direction, and its middle sits just below zero. Eight of the twelve switched from above average to below average or the other way round, and the manager with the best draft record of the Sleeper era had the worst record in the earlier one.
+
+Both eras measure drafting with error (two seasons in one, four in the other), and measurement error pulls a correlation toward zero. Correcting for it moves our estimate further from zero in the negative direction, to $-0.365$, so the correction makes the case for a lasting drafting skill weaker. Had drafting skill carried over with a true correlation of $+0.50$, measurement error alone would have brought the observed correlation down to about $+0.215$. We observed $-0.157$.
+
+Putting all six seasons with draft data together, the share of variation in season draft scores that belongs to the manager drops from $21.5\%$ within one era to $2.7\%$.
+
+We hold this loosely. The two eras differ in league size, roster rules and possibly scoring, and four years sit between them. What we can say is that we couldn't detect drafting skill carrying over with the data we have, which is a weaker statement than showing it doesn't exist.
+
+\section{What a manager can't control}
+
+Two things that managers often blame or credit can be measured directly. Draft slot is assigned at random, and across 56 manager-seasons its correlation with season wins is $+0.049$, which is close to zero. The schedule matters much more. Points scored explain 48\% of the variation in season wins ($R^2 = 0.484$). Adding points allowed, which depends only on who a manager happened to play, raises that to 72\% ($0.719$). \textbf{Roughly a quarter of the variation in season records comes from the schedule.}
+
+\section{Where the model doesn't fit}\label{sec:validation}
+
+The model is fitted to weekly scores, and it makes a prediction we can check against season records: how spread out managers' winning percentages should be.
+
+\begin{center}\small
+\begin{tabular}{lr}
+\toprule
+spread (SD) of season winning percentage, observed & $0.1517$ \\
+spread a pure coin flip would produce over 14 games & $0.1336$ \\
+what's left over for real differences between managers & $0.0718$ \\
+what the weekly model predicts for that leftover & $0.1137$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{These don't agree.} The weekly model predicts that differences between managers should spread season records about $1.6$ times as much as the records show. The gap is within the uncertainty: the spread of managers' levels has a wide interval, and the season records match a value near its low end. It does mean the 4\% figure is best read as an upper limit. Two likely reasons for the gap are that weekly scores have heavier tails than the bell curve the model assumes, and that the schedule can hand a manager a run of strong or weak opponents.
+
+\section{Why waivers and not the draft}
+
+Most of these findings line up once you ask how often a manager gets to make each kind of decision.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+decision & times per season & spread between managers in season points (SD) \\
+\midrule
+trades                    & about 1  & about 30 \\
+early draft picks         & 4      & $207$ \\
+weekly lineups            & 14     & $41$ \\
+waiver claims (attempted) & 32     & $161$ \\
+\bottomrule
+\end{tabular}
+\caption{Our league. Waiver claims count failed bids too: the median manager-season attempts 32 (anywhere from 7 to 92) and completes 15. Trades are rare and getting rarer, from nine in 2022 to two in 2025.}
+\label{tab:reps}
+\end{table}
+
+A small edge on each decision adds up in proportion to how many decisions a manager makes, while the noise in measuring that edge grows only with the square root of that number. So repetition helps twice: a manager can bank more of an advantage, and we can see that they have it. That's why waivers give the clearest signal in our data. A manager attempts about thirty claims a season, and we have 1{,}089 auctions to look at. Draft skill doesn't show up across eras partly because four meaningful picks a year over four years is only sixteen noisy observations per manager. Lineup decisions never register because their effect, about $2.8$ points a week, is about a tenth of the $31.6$ points of noise in a matchup.
+
+\section{Two different questions}
+
+``What makes a good fantasy manager?'' turns out to be two questions that usually get treated as one.
+
+\emph{What makes a manager score more this season?} Mostly a draft that worked ($r = 0.805$). That's largely outside their control, and it doesn't carry from one era of the league to the next.
+
+\emph{What can a manager get better at?} Waivers: more claims, at lower prices. The link to a manager's level is weaker ($r = 0.413$), but a manager gets enough feedback within one season to learn from it.
+
+We suspect that mixing up the first question with the second is why so many managers believe they're good at drafting.
+
+\section{What this can't tell us}\label{sec:limits}
+
+The comparison leagues aren't a random sample. We reached them through our own members' connections, so leagues socially close to ours are over-represented, and 201 of the 252 use full PPR. That affects the median figures. It doesn't affect the main claim, which is about how much leagues differ from one another: whatever the true median is, the manager's share runs from 8\% to 46\% between the 10th and 90th percentile leagues of this one sample.
+
+We inferred disengagement from low scores; we didn't observe it. The crawl kept only weekly scores, and telling ``quit'' apart from ``bad but trying'' would need each league's transactions, which we didn't collect. The claim that about half the typical league's skill gap is disengagement fits the evidence, but the evidence doesn't establish it.
+
+A manager's level is everything that lasts, which is more than skill. It includes a draft that broke well. We have no way to split one manager's level into judgment and fortune; the comparison across eras in Section~\ref{sec:persistence} is the closest we have, and it has little power.
+
+The win probabilities assume the margin of a game roughly follows a bell curve. Weekly scores are lopsided sums of lopsided player scores, and the mismatch in Section~\ref{sec:validation} is what heavier tails would produce.
+
+Some choices were made by hand. A bust is a pick 50 or more points below what its draft slot usually returns, and that usual return is averaged over picks within 12 of it; neither number was chosen by a formal rule. The ranking of managers holds for bust thresholds anywhere from $-100$ to $0$, but the size of the differences doesn't. The draft-slot curve is fitted on the same picks it scores, which leaks a little information. Replacement level comes from season totals even though lineups are set weekly, which inflates every points-above-replacement figure.
+
+Each comparison league contributes one season, so its manager share rests on about fourteen weeks per manager. Our own league's single-season figures ranged from $2.9\%$ to $30.2\%$, which shows how much one league's number can move. The conclusions come from the spread across leagues, not from any one league.
+
+Finally, the estimate of the spread between managers can't go below zero, and the uncertainty intervals inherit that floor, which is why one interval in Table~\ref{tab:budget} stops at zero. A hierarchical Bayesian model that pools information across leagues and lets league rules enter directly would estimate this properly, and it is the obvious next step.
+
+\section{Conclusion}
+
+The question in the title has a smaller answer than most managers would guess, and a more variable one than we expected. In a close fourteen-team league where everyone keeps playing, a manager one standard deviation above average wins $55.7\%$ of their weeks and would need seven seasons to show they aren't just lucky. In the typical public league the same manager wins $67.6\%$, but about half of that bigger edge seems to come from playing against people who stopped trying, and the gap narrows further once both are measured one season at a time.
+
+For a manager who wants to improve, the practical advice is narrow and a bit deflating. The decision that most shapes how good a manager looks, the first four rounds of the draft, comes around four times a year, and nobody can demonstrably learn it on a human timescale. The decision a manager can improve feels like paperwork: lots of small waiver claims instead of a few expensive ones. And in a league where everybody is trying, a season's standings say very little about which of the two a manager did well.
+
+\appendix
+\section{The math}\label{sec:math}
+
+This appendix gives the model and estimators behind the numbers above, in the notation of a variance-components analysis.
+
+\subsection{The accounting identity}
+
+Let $O_m$ be the points manager $m$'s optimal lineup would have scored over a season, $D_m$ and $A_m$ the points from started players who were drafted and acquired, and $L_m$ the points left on the bench. Then
+\begin{equation}
+O_m = D_m + A_m + L_m
+\label{eq:identity}
+\end{equation}
+exactly, with no residual (Section~\ref{sec:identity}).
+
+\subsection{Variance components}
+
+Let $Y_{mt}$ be the points scored by manager $m$'s starting lineup in week $t$. The model is
+\begin{equation}
+Y_{mt} = \mu + \alpha_m + \varepsilon_{mt}, \qquad \alpha_m \sim (0, \tau^2), \quad \varepsilon_{mt} \sim (0, \sigma^2),
+\label{eq:model}
+\end{equation}
+with $\alpha_m$ independent of $\varepsilon_{mt}$. The intraclass correlation is $\rho = \tau^2/(\tau^2+\sigma^2)$, the ``manager's share'' in the main text. $\alpha_m$ absorbs everything that persists week to week, including a draft that broke well and a manager who stopped setting lineups, so it is an upper bound on skill and not a measurement of it.
+
+\subsection{From variance to win probability}
+
+A matchup between $m$ and $m'$ is decided by the margin $(\alpha_m - \alpha_{m'}) + (\varepsilon_{mt} - \varepsilon_{m't})$. The gap in levels enters once and the noise twice, with variance $2\sigma^2$. Under approximate normality, with $\delta = \alpha_m - \alpha_{m'}$,
+\begin{equation}
+\Pr(m \text{ beats } m' \mid \delta) = \Phi\!\left(\frac{\delta}{\sigma\sqrt2}\right).
+\end{equation}
+For a manager $c$ standard deviations above average, $\delta = c\tau$. Defining the skill-to-noise ratio
+\begin{equation}
+\kappa \equiv \frac{\tau}{\sigma\sqrt2} = \sqrt{\frac{\rho}{2(1-\rho)}},
+\label{eq:kappa}
+\end{equation}
+the weekly win probability is $\Phi(c\kappa)$. The second equality in~\eqref{eq:kappa} follows from $\tau^2 = \rho(\tau^2+\sigma^2)$ and $\sigma^2 = (1-\rho)(\tau^2+\sigma^2)$, so win rates, season records and the observation horizon all follow from $\rho$ alone. With $n$ independent matchups, wins are $\mathrm{Bin}(n, \Phi(c\kappa))$; with $c = 1$ and $n = 14$ this gives the $55.7\%$, $7.79$ expected wins and $0.566$ chance of a winning record in Section~\ref{sec:oneleague}.
+
+\subsection{Estimation}
+
+Panels are unbalanced, so~\eqref{eq:model} is fitted by unbalanced one-way ANOVA \citep{searle1992}: $\widehat\sigma^2 = \mathrm{MS}_W$ and $\widehat\tau^2 = \max\{(\mathrm{MS}_B - \mathrm{MS}_W)/n_0,\,0\}$, with $n_0 = (N - \sum_i n_i^2/N)/(k-1)$. The $n_0$ correction matters here: in our league the naive variance of manager means is $26.2$, of which $\widehat\sigma^2/\bar n = 9.5$ is sampling noise in the means themselves, and omitting it overstates the persistent component by a third. Intervals come from a nonparametric bootstrap that resamples managers, since observations cluster within manager, with $B = 2000$. The comparison leagues use the same estimator, one league at a time.
 
 \begin{table}[h]
 \centering\small
@@ -245,352 +321,25 @@ $\rho$ (ICC)                & $0.039$ & $[0.003,\,0.065]$ & $0.038$ & $[0.000,\,
 $\Phi(\kappa)$              & $0.557$ & $[0.514,\,0.574]$ & $0.556$ & $[0.500,\,0.578]$ \\
 \bottomrule
 \end{tabular}
-\caption{Focal league, $k=14$ managers, 770 manager-weeks, 2022--2025. The
-optimal-lineup columns replace each manager's actual starters with the best
-legal lineup available from his roster that week.}
+\caption{Our league, $k = 14$ managers, 770 manager-weeks, 2022 to 2025. The optimal-lineup columns replace each manager's actual starters with the best legal lineup available from their roster that week. In points, $\widehat\sigma = 22.4$ and $\widehat\tau = 4.5$; the matchup margin has noise SD $\widehat\sigma\sqrt2 = 31.6$ against a talent-gap SD of $\widehat\tau\sqrt2 = 6.4$.}
 \label{tab:budget}
 \end{table}
 
-In natural units $\widehat\sigma = 22.4$ points against $\widehat\tau = 4.5$:
-\textbf{about 96\% of the variation in a weekly score is within-manager noise.}
-The matchup margin carries a noise SD of $31.6$ points against a talent gap SD
-of $6.4$.
+\subsection{Reliability}
 
-The optimal-lineup columns deserve emphasis. Substituting every manager's
-\emph{best possible} lineup for his actual one moves $\rho$ from $0.039$ to
-$0.038$. Managers do differ in lineup efficiency --- the observed range is
-$91.1\%$ to $94.1\%$ of optimal --- but relative to $\sigma$ the differences do
-not register. Perfect hindsight start/sit decisions for everyone would not
-change who wins this league.
+By Spearman-Brown, the reliability of a mean over $n$ weeks is $n\rho/(1 + (n-1)\rho)$. With $\rho = 0.039$, a 14-week season gives $0.362$, and reaching $0.80$ takes about 99 weeks.
 
-Applying~\eqref{eq:pk}, a manager one standard deviation above average wins
-$55.7\%$ of weeks, expects $7.79$ wins in fourteen, and finishes above $.500$
-with probability $0.566$. By Spearman--Brown, a single season's record has
-reliability $0.362$; reaching $0.80$ requires about 99 weeks, or seven seasons.
+\subsection{Draft persistence across eras}
 
-\subsection{The ceiling is not general}\label{sec:many}
+The cross-era correlation $r = -0.157$ has a Fisher-$z$ 95\% interval of $[-0.67,\,+0.46]$ with twelve managers. With a within-era ICC of $0.215$ for season draft scores, Spearman-Brown gives reliabilities of $0.523$ and $0.354$ for four- and two-season means, so the disattenuated correlation is $-0.157/\sqrt{0.523 \times 0.354} = -0.365$. A true correlation of $+0.50$ would be observed as about $+0.215$. Pooling all six gradeable seasons, the ICC of season draft scores falls from $0.215$ to $0.027$.
 
-We expected these figures to be roughly typical. They are not.
+\subsection{Within-league habits}
 
-\begin{table}[h]
-\centering\small
-\begin{tabular}{lrrr}
-\toprule
-& median & IQR & 10th--90th pct \\
-\midrule
-$\rho$ (ICC)                 & $0.294$ & $[0.171,\,0.381]$ & $[0.080,\,0.456]$ \\
-$\Phi(\kappa)$, P(+1 SD wins) & $0.676$ & $[0.626,\,0.710]$ & $[0.582,\,0.741]$ \\
-\bottomrule
-\end{tabular}
-\caption{252 public Sleeper leagues, 2025 season. Mean $\sigma = 27.5$ points
-per week; mean $\tau = 17.6$.}
-\label{tab:many}
-\end{table}
+Each manager's $\alpha_m$ is estimated by empirical-Bayes shrinkage toward the league mean and correlated with the six habits in Section~\ref{sec:behaviour}. Waiver auctions are rebuilt from Sleeper's completed and failed claims; waiver production counts a claimed player's points only in weeks they were started.
 
-The median league has an ICC of $0.294$ and a competent manager there wins
-$67.6\%$ of his weeks rather than $55.7\%$. Only $14\%$ of leagues fall below
-$\rho = 0.10$.
+\subsection{Validation against season records}
 
-The comparison requires care, because the two estimates are not computed over the
-same span. Every league in the sample is observed for a single season, whereas
-Table~\ref{tab:budget} pools four. Pooling treats a manager as one entity across
-four entirely different rosters, which attenuates $\tau^2$; estimating the focal
-league season by season instead gives $0.141$, $0.029$, $0.302$ and $0.078$ for
-2022--25, with a median of $0.110$. The like-for-like figure is therefore
-$0.110$, and \textbf{the focal league sits near the 15th percentile of the
-sample} --- at the 10th if 2025 alone is used. Unusual, but less extreme than the
-pooled estimate suggests.
-
-That gap is itself informative. Within a single season $11\%$ of weekly variance
-is between teams; across four seasons only $3.9\%$ is attributable to the
-\emph{person}. Most of what separates teams within a year is that year's roster,
-not a durable property of the manager --- the same conclusion
-Section~\ref{sec:persistence} reaches from draft records.
-
-Whatever the ceiling on skill is, it is not a constant of the game: the sample
-spans $\rho = 0.080$ to $0.456$ between its 10th and 90th percentiles.
-
-\subsection{Roughly half the difference is disengagement}\label{sec:dead}
-
-Public leagues contain abandoned teams, and an abandoned team scores poorly every
-week --- which is exactly what $\alpha_m$ is built to capture, without being
-skill in any useful sense. To test this we recomputed each league's ICC after
-removing its lowest-scoring managers.
-
-\begin{center}\small
-\begin{tabular}{lrr}
-\toprule
-sample & $n$ leagues & median $\rho$ \\
-\midrule
-all managers                & 252 & $0.294$ \\
-drop lowest-scoring manager & 252 & $0.217$ \\
-drop two lowest             & 252 & $0.164$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Removing two managers per league nearly halves the median ICC. The supporting
-descriptive is stark: \textbf{the median worst team scores $80\%$ of its league
-average, and the 10th percentile scores $62\%$.} In the focal league the worst
-team scores $93\%$ --- every manager sits within $7\%$ of the mean.
-
-Two conclusions follow. First, a substantial share of what a naive variance
-decomposition calls ``manager skill'' in a public league is somebody who stopped
-playing. Second, this does not explain the gap away. Applying the identical treatment to the
-focal league moves it only from $0.039$ to $0.035$, because it has no disengaged
-team to remove: the sample median under drop-two is $0.164$ against the focal
-league's $0.035$, a ratio of $4.7$. That league is genuinely, unusually compressed, and
-the compression is not an artifact of who is dropped.
-
-\subsection{League design changes the skill content}
-
-Scoring format is associated with the ICC in the direction one would predict
-from the volatility of the underlying statistics: receptions are far more stable
-week to week than touchdowns, so reception-heavy scoring should shrink $\sigma$
-without much affecting $\tau$.
-
-\begin{center}\small
-\begin{tabular}{lrr}
-\toprule
-& $n$ leagues & median $\rho$ \\
-\midrule
-half-PPR & 48  & $0.224$ \\
-full PPR & 201 & $0.299$ \\
-\midrule
-10 teams    & 35  & $0.197$ \\
-11--12 teams & 193 & $0.310$ \\
-13+ teams   & 20  & $0.342$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Three standard-scoring leagues are omitted from the upper panel as too few to
-summarise. Correlation between league size and ICC is $+0.138$. We report these as
-associations only: the sample is observational, formats are confounded with the
-kind of league that adopts them, and the size relation runs opposite to the
-focal league, which is the largest size class and the least noisy. The
-practical reading is nonetheless that a commissioner has some control over how
-much skill his league rewards.
-
-\subsection{What separates managers within a league}\label{sec:behaviour}
-
-Within the focal league we estimated each manager's $\alpha_m$ by empirical-Bayes
-shrinkage and correlated it against six measured behaviours.
-
-\begin{center}\small
-\begin{tabular}{lr}
-\toprule
-behaviour & $r$ with $\widehat\alpha_m$ \\
-\midrule
-early-round draft value        & $+0.805$ \\
-early-round bust avoidance     & $+0.625$ \\
-lineup efficiency              & $+0.448$ \\
-bid discipline                 & $+0.429$ \\
-waiver efficiency (pts/\$)     & $+0.429$ \\
-waiver claim volume            & $+0.413$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-With $n=14$ managers and six tests this is exploratory. It also carries a
-mechanical component we do not want to oversell: $\alpha_m$ is the persistent
-part of weekly scoring, and the persistent part of a roster is mostly what was
-drafted, so the leading correlation is close to arithmetic.
-
-The waiver results are on much firmer ground, resting on 1{,}089 auctions rather
-than sixteen picks per manager. Across the fourteen managers, claims attempted
-per season correlates with waiver production at $r=+0.888$; price paid per
-successful claim at $r=-0.799$; and claim \emph{win rate} at $r=-0.369$. The
-negative sign on win rate is informative: a high win rate means bidding only when
-certain, and certainty is expensive. Restricting to weeks 1--6 so that
-acquisition date does not confound the comparison, players won for \$0 returned
-$75.7$ points and players won for \$35 or more returned $78.4$ --- a $3.6\%$
-difference for an unbounded price, with points per dollar falling from $29.9$ in
-the \$1--4 band to $1.7$ above \$35. Since FAAB expires worthless and bench slots
-recycle weekly, the marginal cost of an additional small claim is near zero.
-
-We note one correction that changed this section materially. Our first pass
-credited a claimed player with all points he scored while rostered.
-Recomputing against weeks he was actually \emph{started} reduced every manager's
-waiver production by a median of $65\%$, and non-uniformly ($49\%$ to $78\%$
-across managers), which reordered the table.
-
-\subsection{Draft performance does not persist}\label{sec:persistence}
-
-If drafting is a stable trait, it should correlate across time. For the twelve
-managers present in both eras, the correlation between standardised draft score
-in 2016--17 and in 2022--25 is $r = -0.157$, 95\% CI $[-0.67,\,+0.46]$ by
-Fisher's $z$. Eight of twelve changed sign; the manager with the best four-year
-draft record in the current era had the worst in the earlier one.
-
-This estimate is attenuated by measurement error in both halves. With within-era
-ICC $0.215$ for season draft scores, Spearman--Brown gives reliabilities of
-$0.523$ and $0.354$ for four- and two-season means, so the disattenuated
-correlation is $-0.157/\sqrt{0.523 \times 0.354} = -0.365$. Correcting for
-attenuation moves the estimate \emph{further} from zero in the negative
-direction; it cannot rescue a claim of persistence. Supporting
-$r_{\text{true}} = +0.50$ would have required observing $r_{\text{obs}} = +0.215$.
-
-Pooling all six gradeable seasons, the share of variance in season draft scores
-attributable to the manager falls from $0.215$ to $0.027$.
-
-We hold this loosely. The eras differ in league size, roster structure and
-possibly scoring, and four years separate them. It is evidence of absence only
-in the weak sense: we could not detect persistence with the data available.
-
-\subsection{What is outside a manager's control}
-
-Two factors commonly blamed or credited can be measured directly. Draft slot is
-randomly assigned; across 56 manager-seasons its correlation with season wins is
-$+0.049$. Schedule is not: regressing wins on points scored gives $R^2 = 0.484$,
-and adding points \emph{allowed} raises it to $0.719$. \textbf{Roughly a quarter
-of the variance in season records is explained purely by whom a manager happened
-to be scheduled against.}
-
-\subsection{Validation, and where it fails}\label{sec:validation}
-
-The model is fitted to weekly scores and makes a testable prediction about season
-records. If win rates are $\mathrm{Bin}(14,p_m)/14$ with $p_m = \Phi(c_m\kappa)$,
-the talent-induced SD of the win rate is approximately $2\phi(0)\kappa$.
-
-\begin{center}\small
-\begin{tabular}{lr}
-\toprule
-observed SD of season win rate & $0.1517$ \\
-SD implied by a pure coin flip, $n=14$ & $0.1336$ \\
-residual attributable to talent & $0.0718$ \\
-predicted from the weekly model & $0.1137$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\textbf{These do not agree.} The weekly model predicts a talent spread in season
-records $1.6$ times larger than the records display. The discrepancy is not
-fatal --- $\widehat\tau^2$ has interval $[1.2,\,36.9]$, and $0.0718$ corresponds
-to a $\tau$ near its lower end --- but the point estimate in
-Table~\ref{tab:budget} should be read as an upper bound. Candidate explanations
-are non-normality in the margin, which heavier tails would produce, and
-schedule-induced correlation in opponent quality.
-
-\section{Discussion}
-
-\subsection{Repetition, not insight}
-
-Table~\ref{tab:reps} organises the decisions a manager makes by how often he
-makes them.
-
-\begin{table}[h]
-\centering\small
-\begin{tabular}{lrr}
-\toprule
-decision & per season & between-manager SD of season total \\
-\midrule
-trades                 & $\sim1$  & $\sim30$ \\
-early draft picks      & $4$      & $207$ \\
-weekly lineups         & $14$     & $41$ \\
-waiver claims (attempted) & $32$ & $161$ \\
-\bottomrule
-\end{tabular}
-\caption{Focal league. Waiver claims are attempts including failed bids, median
-per manager-season (range 7--92); completed claims median 15. Trades are rare and
-shrinking: nine in 2022, two in 2025.}
-\label{tab:reps}
-\end{table}
-
-A per-decision edge accumulates linearly in the number of decisions, while the
-noise in \emph{measuring} that edge grows only as $\sqrt n$. Repetition thus
-improves both how much advantage a manager can bank and our ability to detect
-that he has it. This organises the paper's otherwise scattered findings. Waivers
-produce the cleanest signal in the data because a manager attempts about thirty a
-season and the sample contains 1{,}089 auctions. Draft skill does not survive an era change partly
-because four meaningful picks a year over four years is sixteen noisy
-observations. Lineup selection never registers because its per-decision effect
---- about $2.8$ points a week --- is an order of magnitude below the $31.6$
-points of matchup noise it competes with.
-
-\subsection{Two different questions}
-
-``What makes a good fantasy manager'' turns out to have two answers that are
-routinely conflated.
-
-\emph{What makes a manager score more this season?} Predominantly a draft that
-worked ($r = 0.805$). That is largely outside his control and does not carry from
-one era to the next.
-
-\emph{What can a manager actually improve?} Waiver behaviour: more claims, at
-lower prices. Its correlation with quality is weaker ($r = 0.413$), but its
-feedback loop is fast enough to learn from within a single season.
-
-Confusing the first for the second is, we suspect, why so many managers believe
-they are good at drafting.
-
-\section{Limitations}\label{sec:limits}
-
-\paragraph{The comparison sample is not random.} It was reached by snowball
-sampling from one league's social graph, so leagues socially proximate to the
-focal league are over-represented, and $201$ of $252$ are full PPR. This
-threatens the point estimate of the median ICC. It does not threaten the paper's
-central claim, which is about \emph{dispersion}: whatever the population median,
-we observe ICCs from $0.079$ to $0.456$ within a single sample, and that range
-is what falsifies a universal ceiling.
-
-\paragraph{Disengagement is inferred, not observed.} We identify likely
-abandoned teams by low scoring, because the crawl retained only weekly scores.
-Separating ``quit'' from ``bad but trying'' requires transaction counts per
-league, which we did not collect. The claim that roughly half the typical
-league's skill gap is disengagement should be read as consistent with the
-evidence rather than established by it.
-
-\paragraph{$\alpha_m$ is not skill.} It is everything persistent. We have no
-design that decomposes an individual manager's $\alpha_m$ into judgment and
-fortune; the cross-era comparison in Section~\ref{sec:persistence} is the closest
-available and it is underpowered.
-
-\paragraph{Normality.} Equation~\eqref{eq:pk} assumes an approximately normal
-margin. Weekly scores are right-skewed sums of skewed player scores, and the
-validation failure in Section~\ref{sec:validation} is what fat tails would
-produce.
-
-\paragraph{Free parameters and leakage.} The $-50$ bust threshold and the
-$\pm12$ window in the slot-expectation curve were chosen without formal
-justification; the ordering of managers is stable across thresholds from $-100$
-to $0$ but the magnitude is not. The slot curve is fitted on the same picks it
-scores, inducing mild leakage. Replacement level is computed from season totals
-although lineups are set weekly, which inflates all points-above-replacement
-figures.
-
-\paragraph{Single-season ICCs are noisy.} Each comparison league contributes one
-season, so $\tau$ there is estimated from roughly fourteen weeks per manager. The
-focal league's own per-season estimates range from $0.029$ to $0.302$, which is
-the scale of instability to expect in any individual league's figure. Conclusions
-are drawn from the distribution across leagues, not from any single one.
-
-\paragraph{Estimation.} Method-of-moments $\widehat\tau^2$ is truncated at zero,
-and the bootstrap inherits that truncation --- visible in
-Table~\ref{tab:budget}, where the optimal-lineup interval is pinned at the
-boundary. A hierarchical Bayesian model with $\tau$ on the log scale, partial
-pooling across leagues, and league covariates entering as coefficients would
-estimate this properly and is the obvious next step.
-
-\section{Conclusion}
-
-The question that titles this paper has a smaller answer than most managers
-believe, and a more variable one than we expected. In a competitive, fully
-engaged fourteen-team league, a manager one standard deviation above average wins
-$55.7\%$ of his weeks and would need seven seasons to demonstrate he is not
-lucky. In the median public league the same manager wins $67.6\%$ --- but about
-half of that larger edge appears to come from playing against people who have
-stopped trying, and the comparison narrows further once both sides are estimated
-over the same span.
-
-For a manager wanting to improve, the practical implication is narrow and
-somewhat deflating. The decision that most determines how good he looks --- the
-first four rounds of his draft --- is the one he gets four attempts at per year
-and cannot demonstrably learn on a human timescale. The decision he can actually
-improve is the one that feels like administrative work: many small waiver claims
-rather than few expensive ones. And a season's standings, in a league where
-everybody is trying, are close to uninformative about which of the two he did
-well.
+If season win rates are $\mathrm{Bin}(14, p_m)/14$ with $p_m = \Phi(c_m\kappa)$, the talent-induced SD of the win rate is approximately $2\phi(0)\kappa$, which is $0.1137$ at the point estimate. The observed SD is $0.1517$; subtracting the binomial variance of a fair coin over 14 games ($0.1336^2$) leaves $0.0718$ for talent, consistent with a $\tau$ near the low end of its interval.
 
 \begin{thebibliography}{9}
 \bibitem[Becker and Sun(2016)]{beckersun2016}
