@@ -5,6 +5,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/dashboard.css" />
 		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
 		<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 		<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@latest/dist/chartjs-plugin-annotation.min.js"></script>
@@ -17,10 +18,13 @@
 					<h1 id="logo"><a href="index.html">Fantasy Dashboard</a></h1>
 					<nav id="nav">
 						<ul>
-							<li><a href="index.html">Home</a></li>
-							<li><a href="season.html">Season View</a></li>
-							<li><a href="weekly.html">Weekly Recap</a></li>
-							<li><a href="alltime.html">Dynasty Rankings</a></li>
+							<li><a href="index.html">This Week</a></li>
+							<li><a href="weekly.html">Recaps</a></li>
+							<li><a href="season.html">Season</a></li>
+							<li><a href="user.html">Managers</a></li>
+							<li><a href="alltime.html">History</a></li>
+							<li><a href="draft-report.html">Draft</a></li>
+							<li><a href="wrapped.html" class="button primary">2025 Wrapped</a></li>
 						</ul>
 					</nav>
 				</header>
@@ -34,6 +38,9 @@
 						</header>
 
 						<!-- User Profile Content -->
+						<!-- Current season so far (assets/js/dive.js) -->
+						<section id="dive-profile"></section>
+
 						<section id="user-content">
 							<p style="text-align: center;">Loading user profile...</p>
 						</section>
@@ -60,6 +67,7 @@
 		<script src="assets/js/util.js"></script>
 		<script src="assets/js/main.js"></script>
 		<script src="assets/js/league-data.js"></script>
+		<script src="assets/js/dive.js"></script>
 		<script>
 			document.addEventListener('DOMContentLoaded', () => {
 				// Get username from URL parameter
@@ -69,14 +77,11 @@
 				if (username) {
 					renderUserProfile(username);
 				} else {
-					document.getElementById('user-content').innerHTML = `
-						<p style="text-align: center; color: #f44336;">
-							No user specified. Please provide a username in the URL (e.g., ?username=mikeion)
-						</p>
-						<p style="text-align: center;">
-							<a href="alltime.html">Back to Dynasty Rankings</a>
-						</p>
-					`;
+					// No manager chosen: this is the Managers page. assets/js/dive.js lists this season's managers.
+					document.title = 'Managers - Fantasy League Dashboard';
+					document.getElementById('user-name').textContent = 'Managers';
+					document.getElementById('user-subtitle').textContent = 'Pick a manager to see their season so far and their career.';
+					document.getElementById('user-content').innerHTML = '';
 				}
 			});
 		</script>

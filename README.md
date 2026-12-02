@@ -6,16 +6,18 @@ For the statistics behind it (what each writeup found, which models the site use
 
 ## What's on the site
 
-| Page | What it shows |
-|---|---|
-| `index.html` | This week: live scores, win probabilities and a scorecard grading the model on past weeks |
-| `season.html` | Season View: standings, power rankings, scoring trends, waivers and FAAB, trades, and the postseason bracket |
-| `weekly.html` | Weekly recap: the week's highs and lows, then a deep dive on how the forecasts did, who has been lucky, playoff odds, each team's top players with waiver pickups marked, and charts of who each team has relied on and the league's top 20 starters |
-| `alltime.html` | Dynasty rankings and champions across every season (MFL 2016–2019, Yahoo 2020–2021, Sleeper 2022 on) |
-| `user.html?username=<sleeper name>` | One manager's career profile, including playoff finishes |
-| `draft-report.html` | Post-draft report: projected Week 1 lineups with 80% intervals, win probabilities, reaches and position rankings |
-| `wrapped.html?manager=<sleeper name>` | 2025 Season Wrapped, a scrolling recap for each manager |
-| `draft.html` | Live draft board used on draft day (not in the nav) |
+| Page (nav label) | Question it answers | What's on it |
+|---|---|---|
+| `index.html` (This Week) | What's happening right now? | Live scores and win probabilities, standings with each team's playoff odds, and the forecast scorecard |
+| `weekly.html` (Recaps) | What happened in week N? | Highs, lows and the closest game; each game's Thursday forecast against the result, with upsets marked; each team's top 3 starters (with draft slot or pickup) and points left on the bench |
+| `season.html` (Season) | How's the season going? | Standings, postseason, power rankings, scoring trends, waivers, FAAB and trades; for the current season also playoff and title odds, luck, who each team has relied on, the league's top 20 starters, the best pickups, and how the forecasts are doing |
+| `user.html` (Managers) | How's my team doing, and how have I done? | With no username, a list of this season's managers. With `?username=<sleeper name>`, that manager's season so far (record against expected wins, luck, playoff and title odds, each week against its projection, who they've relied on, pickups) above their career history |
+| `alltime.html` (History) | Who's been best over the years? | Rankings and champions across every season (MFL 2016–2019, Yahoo 2020–2021, Sleeper 2022 on) |
+| `draft-report.html` (Draft) | How did the draft go? | Projected Week 1 lineups with 80% intervals, win probabilities, reaches and position rankings |
+| `wrapped.html?manager=<sleeper name>` (Wrapped) | How did the season end? | 2025 Season Wrapped, a scrolling recap for each manager |
+| `draft.html` | (draft day only) | Live draft board, not in the nav |
+
+Each number lives on one page and the others link to it. The weekly, season and profile sections all read the same files in `assets/data/dives/`, drawn by `assets/js/dive.js`.
 
 ## How it works
 
@@ -30,7 +32,7 @@ Nobody has to do anything during the season. Three things keep the site current:
 
 1. **Every page load.** Scores, standings, matchups, rosters and transactions are fetched from Sleeper when someone opens a page, so they're as fresh as Sleeper is.
 2. **Thursday 13:00 UTC (9am Eastern), GitHub Actions.** `.github/workflows/weekly-snapshot.yml` runs `archive_projections.py` to save the latest Sleeper projections, then `week_report.py` to lock this week's projections, 80% intervals and win probabilities into `assets/data/weeks/<season>_w<week>.json`. That file is what the homepage's win probabilities and model scorecard read.
-3. **Tuesday 13:00 UTC, same job.** Runs `archive_projections.py` to record the final stat lines from the week just played, then `weekly_dive.py` to build that week's deep dive into `assets/data/dives/<season>_w<week>.json`, which `weekly.html` reads.
+3. **Tuesday 13:00 UTC, same job.** Runs `archive_projections.py` to record the final stat lines from the week just played, then `weekly_dive.py` to build that week's analysis into `assets/data/dives/<season>_w<week>.json`: forecast grading, luck, playoff and title odds, starters and pickups. Recaps, Season, Managers and This Week all read it.
 
 When steps 2 or 3 change any data, the job commits it to `main` as `snapshot-bot`, and Netlify deploys that commit like any other push. GitHub often starts scheduled jobs several hours late (recent runs started between 21:00 and 23:00 UTC), which is still before Thursday's game. To run it by hand, go to **Actions → Weekly projections snapshot → Run workflow**; a manual run does both the archive and the weekly lock.
 
@@ -45,7 +47,7 @@ site/                      the website (this is what gets deployed)
   assets/css/              styles; main.css is the template, the others are per page
   assets/data/             JSON the pages read (history, draft report, weekly snapshots)
   assets/data/weeks/       one locked snapshot per week; don't edit by hand
-  assets/data/dives/       one deep dive per week (rebuilt freely, unlike snapshots)
+  assets/data/dives/       one analysis file per week (rebuilt freely, unlike snapshots)
 data-extraction/           Python scripts that pull data and write the JSON above
   output/                  raw pulls and intermediate files
   stan/                    Stan model of weekly scores pooled across leagues
@@ -79,7 +81,7 @@ cd data-extraction
 python3 archive_projections.py   # Sleeper weekly projections + actuals, 2018 to now
 python3 draft_report.py          # writes site/assets/data/draft_report.json
 python3 week_report.py           # locks this week's projections, intervals and win probabilities
-python3 weekly_dive.py           # deep dive for the last scored week (--week N for one week, --all for the season)
+python3 weekly_dive.py           # analysis for the last scored week (--week N for one week, --all for the season)
 ```
 
 The scheduled job already runs these, so you only need them locally if you're changing how they work.

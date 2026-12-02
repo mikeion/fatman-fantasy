@@ -1,0 +1,53 @@
+# Site organization
+
+## Intent
+
+The site grew a page at a time. The weekly deep dive put season-to-date content (luck, playoff odds, season charts, best pickups, the forecast record) under a week picker, so "Week 6" in effect meant "the season through week 6". Standings, power rankings and the forecast record each appear in two places, profiles are only reachable from links inside tables, and the nav labels don't say what's on each page. Mike approved this layout on 2026-12-01: each page answers one question, each number lives in one place and other pages link to it. Builds on `docs/plans/2026-12-01-weekly-deep-dive/plan.md`.
+
+| Page | Question | Contents after this change |
+|---|---|---|
+| This Week (`index.html`) | What's happening right now? | Live matchups with win probabilities; standings with a playoff-odds column; the four forecast tiles, linking to the full record on Season |
+| Recaps (`weekly.html`) | What happened in week N? | Highs, lows, closest game (existing); each game's forecast against its result with upsets; top 3 starters per team; pickup of the week; points left on the bench |
+| Season (`season.html`) | How's the season going? | Existing sections, plus for the current season: playoff and title odds, luck, who each team relied on, league top 20 starters, best pickups, and the forecast record with calibration at the bottom |
+| Managers (`user.html`) | How's my team doing, and how have I done? | A "2026 so far" section above the existing career history |
+| History (`alltime.html`), Draft, Wrapped | unchanged | Renamed in the nav only |
+
+## Files to change
+
+- `data-extraction/weekly_dive.py`: per-team weekly series (score, projection, 80% band, opponent, result) for the profile chart; per-team FAAB spent and starter points from pickups; title odds by simulating the playoff bracket (weeks 15–17) after the regular season; `league_id` in the output so pages can tell which season a dive belongs to.
+- `site/assets/js/weekly-dive.js` → `site/assets/js/dive.js`: one script with three renderers (week, season, profile), chosen by which container the page has.
+- `site/weekly.html`, `site/season.html`, `site/user.html`: containers and script tags.
+- `site/index.html`, `site/assets/js/dashboard.js`: playoff-odds column in standings; a link from the forecast tiles to Season.
+- Nav in every page (`index`, `season`, `weekly`, `alltime`, `user`, `draft-report`, `draft`, `wrapped`): This Week · Recaps · Season · Managers · History · Draft · Wrapped. Managers links to `user.html`, which already shows a manager picker when no username is given.
+- `site/assets/css/dashboard.css`: styles for the new sections.
+- `README.md`, `writeups/README.md`: page names and where things live.
+
+## Order of work
+
+1. **Data.** Extend `weekly_dive.py` and rebuild weeks 1–12. Verified by: existing checks pass; title-odds checks pass (each round's probabilities sum to the number of teams left: 8, 4, 2, 1); per-team weekly series match the snapshots and scores.
+2. **Split.** Recaps keeps week-only content; Season gets the season sections, shown only when the season picker is on the current season. Verified by: headless load of both pages, the season sections hidden after picking 2025.
+3. **Profiles.** "2026 so far" on `user.html?username=...`. Verified by: headless load for three managers, numbers matching the luck and odds tables.
+4. **Home and nav.** Verified by: headless load of every page with no page errors; nav labels identical on every page.
+5. **Push** to the open PR's branch; Mike and Gordon review on the Deploy Preview; merge when they're happy.
+
+## Verification
+
+- `cd data-extraction && python3 weekly_dive.py --all`: every arithmetic check passes, including the new ones.
+- Headless loads (no screenshots; headless Chrome produces no frames in this environment): no page errors; expected sections present; charts drawn (checked via `Chart.getChart`).
+- `node data-extraction/test_draft_model.js` prints `ALL CHECKS PASSED`.
+
+## Risks and open questions
+
+- **Title odds** simulate playoff weeks with each team's best lineup by Sleeper's projections for those weeks and today's rosters, like the regular-season odds. The bracket is fixed (1v8, 4v5, 3v6, 2v7; winners of games 1–2 and 3–4 meet; no reseeding), checked against Sleeper's `winners_bracket`: its current first round matches our seeding by wins then points for exactly.
+- **Past seasons** on Season and on profiles have no dives, so the new sections hide for them.
+- **The Wrapped page** stays the 2025 Wrapped; a 2026 Wrapped is a separate job after the championship.
+
+## Status (2026-12-01, built)
+
+- **Data:** title odds run through Sleeper's bracket for weeks 15–17. Each round's probabilities sum to 4, 2 and 1; seeding by wins then points for matches Sleeper's current first round exactly. Per-manager weekly series and FAAB are in each dive; FAAB spent equals Sleeper's `waiver_budget_used` for all 14 teams.
+- **Split:** Recaps shows only that week. Season shows odds, luck, starter charts, best pickups and the forecast record for the current season, hidden after picking another year and shown again on returning.
+- **Profiles:** "2026 so far" renders for any current manager. `user.html` with no username used to print an error; it is now the Managers page, listing this season's managers in standings order.
+- **Home and nav:** standings carry a playoff-odds column; the scorecard links to Season; the same nav (This Week, Recaps, Season, Managers, History, Draft, Wrapped) is on every page that had one.
+- **Added during the build, at Mike's request:** chart labels and badges show the draft slot (round.pick) or how and when a player was picked up.
+- **Bug found by Mike and fixed:** Season's FAAB table counted failed waiver bids as pickups, so Claims and Pickups always matched. Pickups now count only completed claims, matching Sleeper (for example 29 claims and 14 won for CaptainBigCup).
+- **Checks:** headless loads of every page show the expected sections and no page errors, except `draft.html`'s existing `$(...).scrolly is not a function`. No screenshots, for the reason above.

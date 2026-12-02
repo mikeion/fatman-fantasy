@@ -17,6 +17,7 @@ const NAMES = {
 const DEFAULT_AVATAR = 'https://sleepercdn.com/images/v2/icons/player_default.webp';
 
 let league, users, rosters, nflState, latestReport;
+let playoffOdds = null;   // username -> P(make playoffs), from the latest dive (assets/js/dive.js builds the full table on season.html)
 let currentWeek = 1;
 let selectedWeek = 1;
 const snapshotCache = {};
@@ -67,6 +68,7 @@ function teamInfo(rosterId) {
 	};
 }
 
+const oddsText = (p) => (p >= 0.995 ? '99%+' : p > 0 && p < 0.01 ? '<1%' : pct(p));
 const record = (t) => `${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}`;
 
 async function init() {
@@ -95,6 +97,7 @@ async function init() {
 	document.getElementById('week-next').addEventListener('click', () => showWeek(selectedWeek + 1));
 
 	renderStandings();
+	loadPlayoffOdds();
 	await showWeek(selectedWeek);
 	await renderScorecard();
 	renderPower();
@@ -160,12 +163,25 @@ async function showWeek(week) {
 	document.getElementById('matchup-grid').innerHTML = cards.join('') || '<p>No matchups for this week.</p>';
 }
 
+async function loadPlayoffOdds() {
+	try {
+		const index = await getJSON('assets/data/dives/index.json');
+		const dive = await getJSON(`assets/data/dives/${index.season}_w${String(index.latest).padStart(2, '0')}.json`);
+		if (dive.league_id !== LEAGUE_ID || !dive.playoff_odds) return;
+		playoffOdds = Object.fromEntries(dive.playoff_odds.teams.map(t => [t.username, t.p_playoffs]));
+		renderStandings();
+	} catch (e) {
+		// no dive yet: the standings simply go without the odds column
+	}
+}
+
 function renderStandings() {
 	const teams = rosters.map(r => teamInfo(r.roster_id))
 		.sort((x, y) => (y.wins - x.wins) || (y.pf - x.pf));
 	document.querySelector('#standings-table tbody').innerHTML = teams.map((t, i) =>
 		`<tr><td>${i + 1}</td><td><a href="user.html?username=${encodeURIComponent(t.username)}">${t.name}</a> <small style="color:#7a7b85">${t.team}</small></td>` +
-		`<td>${record(t)}</td><td>${fmt1(t.pf)}</td><td>${fmt1(t.pa)}</td></tr>`).join('');
+		`<td>${record(t)}</td><td>${fmt1(t.pf)}</td><td>${fmt1(t.pa)}</td>` +
+		`<td>${playoffOdds && t.username in playoffOdds ? oddsText(playoffOdds[t.username]) : ''}</td></tr>`).join('');
 }
 
 function renderPower() {

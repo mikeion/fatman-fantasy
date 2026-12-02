@@ -5,6 +5,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/dashboard.css" />
 		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
 		<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 	</head>
@@ -16,11 +17,12 @@
 					<h1 id="logo"><a href="index.html">Fantasy Dashboard</a></h1>
 					<nav id="nav">
 						<ul>
-							<li><a href="index.html">Home</a></li>
-							<li><a href="season.html">Season View</a></li>
-							<li><a href="weekly.html">Weekly Recap</a></li>
-							<li><a href="alltime.html">Dynasty Rankings</a></li>
-							<li><a href="draft-report.html">Draft Report</a></li>
+							<li><a href="index.html">This Week</a></li>
+							<li><a href="weekly.html">Recaps</a></li>
+							<li><a href="season.html">Season</a></li>
+							<li><a href="user.html">Managers</a></li>
+							<li><a href="alltime.html">History</a></li>
+							<li><a href="draft-report.html">Draft</a></li>
 							<li><a href="wrapped.html" class="button primary">2025 Wrapped</a></li>
 						</ul>
 					</nav>
@@ -62,6 +64,9 @@
 								</table>
 							</div>
 						</section>
+
+						<!-- Current season: playoff and title odds, luck (assets/js/dive.js) -->
+						<div id="dive-season-odds"></div>
 
 						<!-- Postseason -->
 						<section id="postseason" style="margin-bottom: 60px;">
@@ -131,6 +136,9 @@
 								</table>
 							</div>
 						</section>
+
+						<!-- Current season: who each team relied on, league top 20 starters -->
+						<div id="dive-season-starters"></div>
 
 						<!-- Waiver Wire & Management -->
 						<section id="waiver-analysis" style="margin-bottom: 60px;">
@@ -207,6 +215,10 @@
 							</div>
 						</section>
 
+						<!-- Current season: best pickups, then the forecast record -->
+						<div id="dive-season-pickups"></div>
+						<div id="dive-season-forecasts"></div>
+
 					</div>
 				</div>
 
@@ -229,6 +241,7 @@
 		<script src="assets/js/util.js"></script>
 		<script src="assets/js/main.js"></script>
 		<script src="assets/js/league-data.js"></script>
+		<script src="assets/js/dive.js"></script>
 		<script>
 			document.addEventListener('DOMContentLoaded', () => {
 				initDashboard();

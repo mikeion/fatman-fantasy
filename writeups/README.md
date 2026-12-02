@@ -68,7 +68,7 @@ Optimal lineup points = drafted starters + acquired starters + points left on th
 
 ### Monte Carlo matchups and playoff odds
 
-`week_report.py` pairs two teams' simulated totals and reports the share of draws each team leads. It runs Thursday before kickoff on the starters actually set and writes `site/assets/data/weeks/<season>_w<week>.json` once, refusing to overwrite without `--force`. The weekly deep dive (`data-extraction/weekly_dive.py`, shown on `site/weekly.html`; design in `docs/plans/2026-12-01-weekly-deep-dive/plan.md`) adds playoff odds from week 12: simulate the remaining weeks with each team's best legal lineup, rank by wins then points for, report P(playoffs) and P(each seed 1–8). Best legal lineups flatter inattentive teams.
+`week_report.py` pairs two teams' simulated totals and reports the share of draws each team leads. It runs Thursday before kickoff on the starters actually set and writes `site/assets/data/weeks/<season>_w<week>.json` once, refusing to overwrite without `--force`. The weekly analysis (`data-extraction/weekly_dive.py`, shown on the Recaps, Season and Managers pages; design in `docs/plans/2026-12-01-weekly-deep-dive/plan.md` and `docs/plans/2026-12-01-site-organization/plan.md`) adds playoff and title odds from week 12: simulate the remaining weeks and Sleeper's 8-team bracket with each team's best legal lineup, rank by wins then points for (which reproduces Sleeper's own seeding), and report P(playoffs), P(each seed 1–8), and the chance of winning each round. Best legal lineups flatter inattentive teams.
 
 ### Forecast scoring and luck
 
@@ -96,9 +96,9 @@ Write one script that prints every number in the writeup, starting from the matc
 
 The 2026 snapshots are the first forecasts here known to predate kickoff. Score them by Brier and log loss against baselines (coin flip, points-for to date, projection difference alone), draw a reliability diagram for the win probabilities, split Brier into reliability and resolution, and check calibration beyond the 80% band with a PIT histogram of team totals.
 
-### Title odds through the playoff weeks (medium)
+### Grade the title odds (small)
 
-The plan defers weeks 15–17 until there is a rule for projecting playoff weeks. Extend the simulation through the bracket, lock title odds weekly, and grade them after the final.
+Title odds now run through weeks 15–17 using Sleeper's projections for those weeks. After the final, check how the favorites did, and whether projecting playoff weeks from preseason-style projections holds up.
 
 ### FAAB efficiency (medium)
 

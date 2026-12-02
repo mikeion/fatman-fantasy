@@ -182,3 +182,14 @@
 .chart-controls select { width: auto; min-width: 14em; }
 .chart-box { position: relative; width: 100%; margin-bottom: 1em; }
 .swatch { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; margin: 0 0.25em 0 0.5em; vertical-align: -0.05em; }
+.dive-section details.seeds { margin: 0.8em 0 0; }
+.dive-section details.seeds summary { cursor: pointer; color: #a9abb5; font-size: 0.85em; }
+#dive-profile .dive-section { margin-top: 0; }
+.manager-grid { grid-template-columns: repeat(2, 1fr); }
+.manager-card { display: flex; align-items: center; gap: 0.8em; color: inherit; border-bottom: solid 1px rgba(255, 255, 255, 0.1); text-decoration: none; }
+.manager-card:hover { border-color: rgba(255, 255, 255, 0.35); }
+.manager-card img, .manager-card .avatar-blank { width: 2.6em; height: 2.6em; border-radius: 50%; flex: none; background: rgba(255, 255, 255, 0.1); }
+.manager-card .who { display: flex; flex-direction: column; min-width: 0; }
+.manager-card .who small { color: #7a7b85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manager-card .nums { margin-left: auto; text-align: right; display: flex; flex-direction: column; color: #fff; }
+.manager-card .nums small { color: #a9abb5; }
