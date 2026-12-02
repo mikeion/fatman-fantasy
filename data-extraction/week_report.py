@@ -119,8 +119,8 @@ def main():
     (args.out / "weeks").mkdir(parents=True, exist_ok=True)
     locked = args.out / "weeks" / f"{season}_w{week:02d}.json"
     if locked.exists() and not args.force:
-        # The first snapshot is the prediction of record. Rerunning after kickoff
-        # would quietly replace it with numbers that already know the scores.
+        # The first snapshot is the prediction of record. Rerunning later would
+        # replace it with one that has seen more of the week's news.
         print(f"week {week} is already locked at {locked}; pass --force to overwrite", file=sys.stderr)
         return
     text = json.dumps(report, separators=(",", ":"))
