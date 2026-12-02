@@ -14,7 +14,7 @@ Updated 2026-12-02 by Claude Code. Branch: main. Last checks: 2025 locks for wee
 - When Sleeper marks the 2026 league complete. If it's days after the final, the final places appear on the next run after that.
 
 ## Doubt this
-- GitHub's scheduled runs keep starting later (about 5 hours late in September, 22 hours for the 2026-12-01 Tuesday run). A late Thursday lock can't see scores (projections freeze at kickoff; checked on week 12), but a dropped run would leave a playoff week with no forecast. A backup Thursday slot was suggested to Mike, not added.
+- GitHub's scheduled runs keep starting later (about 5 hours late in September, 22 hours for the 2026-12-01 Tuesday run). A late Thursday lock can't see scores (projections freeze at kickoff; checked on week 12), and a dropped run would have left a week with no forecast, so Thursday now has a backup run at 17:23 UTC (main run 13:23). Not yet seen live: the first Thursday with both runs is 2026-12-03; expect one lock commit, and the second run to log "already locked".
 - The max-points diagnostic still disagrees with Sleeper more in 2025 (6 of 14 teams, gap 34.6) than in 2026 (9 of 14, 6.5). Bench points don't depend on it.
 
 ## Next
