@@ -201,3 +201,19 @@
 .findings .finding .source { font-size: 0.85em; color: #7a7b85; }
 .findings .note { color: #a9abb5; max-width: 52em; }
 .findings .writeup-list li { margin-bottom: 0.4em; }
+
+/* Forecast tag: marks anything predicted, says when, links to forecasts.html */
+.tag-forecast { display: inline-block; font-size: 0.6em; line-height: 1.7; padding: 0 0.6em; margin-left: 0.4em; border-radius: 3px; vertical-align: middle;
+	border: solid 1px #8fb1ff; color: #8fb1ff !important; letter-spacing: 0.04em; text-transform: none; font-weight: normal; border-bottom: solid 1px #8fb1ff; white-space: nowrap; }
+.tag-forecast:hover { background: rgba(143, 177, 255, 0.15); }
+.week-note .tag-forecast, .note .tag-forecast { font-size: 0.85em; margin-left: 0; }
+.tag-forecast.mini { font-size: 0.7em; padding: 0 0.35em; margin-left: 0.2em; }
+.dive-section .note.pointer { border-left: 3px solid #8fb1ff; padding-left: 0.8em; }
+.dive-table tr.total td { font-weight: bold; border-top: solid 2px rgba(255, 255, 255, 0.2); }
+
+/* Forecasts page */
+.forecasts > .note, .forecasts .explainer p { max-width: 52em; }
+.forecasts .explainer h4 { margin-top: 1.4em; }
+.forecasts .source { font-size: 0.85em; color: #7a7b85; }
+.findings .short-version { border-left: 3px solid #39c088; padding-left: 1.2em; }
+.findings .short-version p { font-size: 1.05em; color: #e0e1e6; }

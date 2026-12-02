@@ -8,15 +8,18 @@ For the statistics behind it, the site's Findings page has the short version; [`
 
 | Page (nav label) | Question it answers | What's on it |
 |---|---|---|
-| `index.html` (This Week) | What's happening right now? | Live scores and win probabilities, standings with each team's playoff odds, and the forecast scorecard |
-| `weekly.html` (Recaps) | What happened in week N? | Highs, lows and the closest game; each game's Thursday forecast against the result, with upsets marked; each team's top 3 starters (with draft slot or pickup) and points left on the bench |
-| `season.html` (Season) | How's the season going? | Standings, postseason, power rankings, scoring trends, waivers, FAAB and trades; for the current season also playoff and title odds, luck, who each team has relied on, the league's top 20 starters, the best pickups, and how the forecasts are doing |
-| `user.html` (Managers) | How's my team doing, and how have I done? | With no username, a list of this season's managers. With `?username=<sleeper name>`, that manager's season so far (record against expected wins, luck, playoff and title odds, each week against its projection, who they've relied on, pickups) above their career history |
+| `index.html` (This Week) | What's happening right now? | Live scores next to this week's locked win chances, standings with playoff odds, and the forecast scorecard |
+| `weekly.html` (Recaps) | What happened in week N? | Highs, lows and the closest game; each game's result against its Thursday forecast, with upsets marked; each team's top 3 starters (with draft slot or pickup) and points left on the bench |
+| `season.html` (Season) | How's the season going? | Standings, postseason, power rankings, scoring trends, waivers, FAAB and trades; for the current season also luck, who each team has relied on, the league's top 20 starters and the best pickups |
+| `user.html` (Managers) | How's my team doing, and how have I done? | With no username, this season's managers. With `?username=<sleeper name>`, their season so far, their outlook (playoff and title odds, next game, each week against its projection), then their career |
 | `alltime.html` (History) | Who's been best over the years? | Rankings and champions across every season (MFL 2016–2019, Yahoo 2020–2021, Sleeper 2022 on) |
-| `findings.html` (Findings) | What have we learned about how this league works? | Four plain-language findings from the writeups, each with its caveat and a link to the PDF |
-| `draft-report.html` (Draft) | How did the draft go? | Projected Week 1 lineups with 80% intervals, win probabilities, reaches and position rankings |
+| `findings.html` (Findings) | What have we learned about how this league works? | The short version, then four findings from the writeups in plain language, each with its caveat and a link to the PDF |
+| `forecasts.html` (Forecasts) | What should happen, and how often have we been right? | This week's locked forecasts, playoff and title odds, week-by-week grading, the season record and calibration, how the forecasts work, and a link to the preseason draft report |
+| `draft-report.html` (from Forecasts) | How did the draft go? | Projected Week 1 lineups with 80% intervals, win probabilities, reaches and position rankings |
 | `wrapped.html?manager=<sleeper name>` (Wrapped) | How did the season end? | 2025 Season Wrapped, a scrolling recap for each manager |
 | `draft.html` | (draft day only) | Live draft board, not in the nav |
+
+Every page except Forecasts describes what already happened. Anything predicted that appears elsewhere carries a blue "Forecast" tag that says when it was made and links to Forecasts.
 
 Each number lives on one page and the others link to it. The weekly, season and profile sections all read the same files in `assets/data/dives/`, drawn by `assets/js/dive.js`.
 

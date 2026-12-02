@@ -55,3 +55,22 @@ The site grew a page at a time. The weekly deep dive put season-to-date content 
 ## Addendum: Findings page and writeups cleanup (2026-12-01)
 
 Mike approved: a Findings page (`site/findings.html`, in the nav after History) with four plain-language findings from the writeups, each with its number, caveat and a link to the PDF; and removing `writeups/skill_ceiling`, the single-league first draft that `good_manager` replaces. Every number on the page was checked against its `.tex` source. The refresh with 2026 data waits for the championship and is tracked as a GitHub issue.
+
+## Addendum: separate analysis from prediction (2026-12-01)
+
+Mike approved: one page for each kind of question. Analysis (what happened and why) stays on Recaps, Season, Managers, History and Findings. Prediction (what will happen, and how good the forecasts have been) moves to a new Forecasts page (`site/forecasts.html`):
+
+1. **This week:** the locked win probabilities and 80% ranges from `week_report.json`, or a note that the next ones lock Thursday.
+2. **Playoff and title odds:** moved from Season.
+3. **Week by week:** each week's favorites record, Brier score and band coverage, computed in the page from data the latest dive already carries (no data change).
+4. **Season record and calibration:** moved from Season.
+5. **How the forecasts work**, with their known limits.
+6. **Preseason:** a link to the draft report, which leaves the nav.
+
+Forecast pieces that stay elsewhere get a "Forecast" tag, a timestamp and a link here: Home's win probabilities, odds column and scorecard; Recaps' forecast-against-result table, which loses its grading tiles; profiles, split into "Season so far" and "Outlook"; and Season's luck-vs-forecast column. Nav: This Week · Recaps · Season · Managers · History · Findings · Forecasts · Wrapped (Draft Board stays on `draft.html`).
+
+Also: pin Chart.js to 4.6.2 (the version the unpinned pages load today, so nothing changes) and the annotation plugin to 3.1.0. Wrapped stays on the 4.4.1 it was built with.
+
+Verified by: headless loads of every page with no new errors; the Forecasts page sections present; Season and Recaps no longer carry odds or grading tiles; `Chart.version` 4.6.2 on charted pages.
+
+Status (2026-12-01): built as above. Forecasts' week-by-week table, computed in the page, matches the grades `weekly_dive.py` saved for every week. The only differences are a hyphen versus an en dash, and week 4's Brier score, 0.221 against 0.222, which are two roundings of the same 0.2215. Findings was rewritten in a plainer, explanatory voice, opening with a short version, at Mike's request.

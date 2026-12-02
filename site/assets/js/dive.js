@@ -1,12 +1,17 @@
 /* Season analysis drawn from assets/data/dives/<season>_w<week>.json, which
    data-extraction/weekly_dive.py builds every Tuesday. Every number is computed
-   there; this file only formats it. One script serves three pages, chosen by
+   there; this file only formats it. One script serves four pages, chosen by
    which containers the page has:
 
-     weekly.html  #dive-week          one week: forecasts against results, top performers
-     season.html  #dive-season-*      season to date: playoff and title odds, luck,
-                                      starter charts, best pickups, forecast record
-     user.html    #dive-profile       one manager's season so far (?username=)       */
+     weekly.html     #dive-week        one week: results against the forecast, top performers
+     season.html     #dive-season-*    season to date: luck, starter charts, best pickups
+     user.html       #dive-profile     one manager: season so far, then their outlook
+                                       (no ?username=: the Managers list)
+     forecasts.html  #fc-*             this week's forecasts, playoff and title odds,
+                                       week-by-week grading, the season record
+
+   Analysis pages show results; anything predicted carries fcTag, which says when it
+   was made and links to the Forecasts page. */
 
 (function () {
 	let index = null;
@@ -81,6 +86,11 @@
 	const section = (id, title, takeaway, body, math) =>
 		`<section class="dive-section" id="${id}"><h3>${title}</h3>` + (takeaway ? `<p class="takeaway">${takeaway}</p>` : '') + body +
 		(math ? `<details class="math"><summary>The math</summary>${math}</details>` : '') + '</section>';
+
+	// Every forecast on the site carries this tag: what it is, when it was made, and a link to the Forecasts page.
+	const fcTag = (when) => `<a class="tag-forecast" href="forecasts.html" title="A prediction, not a result">Forecast · ${esc(when)}</a>`;
+	const fcMini = '<a class="tag-forecast mini" href="forecasts.html" title="Uses the locked Thursday forecasts">F</a>';
+	const shortDate = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
 
 	// ------------------------------------------------------------ data
 
@@ -205,25 +215,17 @@
 
 	function weekForecasts(d) {
 		const g = d.grading.week;
-		if (!g) return section('dive-week-forecasts', 'Forecasts against results', 'No locked forecast for this week.', '', '');
+		if (!g) return '';
 		const upsets = g.matchups.filter((m) => m.upset).length;
-		const takeaway = `Favorites went ${g.favorite_wins}–${g.games - g.favorite_wins} this week` + (upsets ? `, with ${plural(upsets, 'upset')}.` : '.') +
-			` ${g.covered} of ${g.team_weeks} teams scored inside their 80% band.`;
-		const body = '<div class="scorecard">' +
-			tile(`${g.favorite_wins}–${g.games - g.favorite_wins}`, 'Favorites', `record over ${g.games} games`) +
-			tile(g.brier.toFixed(3), 'Brier score', 'coin flip 0.250, lower is better') +
-			tile(`${g.covered}/${g.team_weeks}`, 'Inside 80% band', 'team scores') +
-			tile(f1(g.mean_abs_error), 'Average miss', 'points, projection vs actual') + '</div>' +
-			'<div class="table-wrapper"><table class="dive-table"><thead><tr><th>Matchup</th><th>Thursday forecast</th><th>Final</th><th></th></tr></thead><tbody>' +
+		const takeaway = `Favorites went ${g.favorite_wins}–${g.games - g.favorite_wins} this week` + (upsets ? `, with ${plural(upsets, 'upset')}.` : '.');
+		const body = '<div class="table-wrapper"><table class="dive-table"><thead><tr><th>Matchup</th><th>Thursday forecast</th><th>Final</th><th></th></tr></thead><tbody>' +
 			g.matchups.map((m) => {
 				const fav = m.p_a >= 0.5 ? m.a : m.b;
 				return `<tr><td>${who(d, m.a)} vs ${who(d, m.b)}</td><td>${who(d, fav)} ${pct(Math.max(m.p_a, 1 - m.p_a))}</td>` +
 					`<td>${f1(m.pts_a)}–${f1(m.pts_b)}</td><td>${m.upset ? '<span class="badge upset">Upset</span>' : ''}</td></tr>`;
 			}).join('') + '</tbody></table></div>' +
-			'<p class="note">The season-long record of these forecasts is on the <a href="season.html#dive-forecasts">Season page</a>.</p>';
-		const math = '<p>Each Thursday before kickoff, <code>week_report.py</code> simulates every lineup 10,000 times. Each starter\'s projection gets a random miss drawn from what RotoWire\'s projections actually missed by in 2024–2025, matched on position and projection size. A team\'s win probability is the share of simulations it wins, and its 80% band runs from the 10th to the 90th percentile of its simulated score. Those numbers are locked before kickoff and never rewritten.</p>' +
-			'<p>The Brier score is the mean of (p − outcome)² over games; always saying 50% scores 0.250.</p>';
-		return section('dive-week-forecasts', 'Forecasts against results', takeaway, body, math);
+			'<p class="note">How the forecasts have done all season, week by week, is on the <a href="forecasts.html">Forecasts page</a>.</p>';
+		return section('dive-week-forecasts', `Results against the forecast ${fcTag(`locked before week ${d.week}`)}`, takeaway, body, '');
 	}
 
 	function weekPlayers(d) {
@@ -278,7 +280,7 @@
 		const math = `<p>The rest of the regular season (weeks ${O.remaining_weeks.join(', ') || 'none'})` + (title ? ` and the playoff bracket (weeks ${O.playoff_weeks.join(', ')})` : '') +
 			` are simulated ${O.sims.toLocaleString()} times. Each team starts its best legal lineup by Sleeper's current projections for that week, and each starter scores his projection plus a miss drawn from the 2024–2025 projection errors, the same draws behind the weekly win probabilities. Standings are ranked by ${esc(O.tiebreak)}, which reproduces Sleeper's current bracket exactly. The bracket is Sleeper's: 1v8, 4v5, 3v6, 2v7, then the winners of 1v8 and 4v5 meet, as do the winners of 3v6 and 2v7.</p>` +
 			'<p>Title odds lean on how each roster projects for the playoff weeks, so a team with a middling record and a strong current roster can rank high. Every team is assumed to start its best lineup and keep today\'s roster. Make-playoffs sums to 8 across teams, round 1 wins to 4, finals to 2 and titles to 1, which the script checks.</p>';
-		return section('dive-odds', 'Playoff and title odds', takeaway, body, math);
+		return section('dive-odds', `Playoff and title odds ${fcTag(`simulated after week ${O.after_week}`)}`, takeaway, body, math);
 	}
 
 	function seasonLuck(d) {
@@ -290,8 +292,8 @@
 		const row = (t) => `<tr><td><a href="user.html?username=${encodeURIComponent(t.username)}">${who(d, t.username)}</a></td><td>${t.wins}–${t.losses}${t.ties ? '–' + t.ties : ''}</td>` +
 			`<td>${f2(t.expected_wins)}</td><td class="${tone(t.luck_vs_forecast)}">${signed(t.luck_vs_forecast)}</td>` +
 			`<td>${t.allplay_wins}–${t.allplay_losses}</td><td class="${tone(t.luck_vs_allplay)}">${signed(t.luck_vs_allplay)}</td><td>${t.pf_rank}</td><td>${t.pa_rank}</td></tr>`;
-		const body = `<p class="note">Through week ${Math.max(...L.weeks)}, ${L.games} games. Sorted by luck against the forecasts.</p>` +
-			'<div class="table-wrapper"><table class="dive-table"><thead><tr><th>Manager</th><th>Record</th><th>Expected wins</th><th>Luck vs forecast</th>' +
+		const body = `<p class="note">Through week ${Math.max(...L.weeks)}, ${L.games} games. Sorted by luck against the forecasts. Columns marked ${fcMini} use the locked Thursday forecasts; the all-play columns use only results.</p>` +
+			'<div class="table-wrapper"><table class="dive-table"><thead><tr><th>Manager</th><th>Record</th><th>Expected wins ' + fcMini + '</th><th>Luck vs forecast ' + fcMini + '</th>' +
 			'<th>All-play</th><th>Luck vs all-play</th><th>Points for rank</th><th>Points against rank</th></tr></thead><tbody>' + L.teams.map(row).join('') + '</tbody></table></div>';
 		const math = '<p><strong>Expected wins</strong> add up each week\'s locked win probability: a team given 60%, 70% and 40% in three weeks expects 1.7 wins. <strong>Luck vs forecast</strong> is actual wins minus that. It counts everything the Thursday forecast could not know: injuries, boom weeks, and who you happened to play.</p>' +
 			'<p><strong>All-play</strong> plays each team against all 13 others every week. A team that outscored 10 of them gets 10/13 of a win, its chance of beating a randomly drawn opponent. <strong>Luck vs all-play</strong> is actual wins minus the sum of those fractions, which isolates schedule luck.</p>' +
@@ -345,17 +347,16 @@
 	}
 
 	async function renderSeason() {
-		const slots = { odds: 'dive-season-odds', starters: 'dive-season-starters', pickups: 'dive-season-pickups', forecasts: 'dive-season-forecasts' };
+		const slots = { luck: 'dive-season-luck', starters: 'dive-season-starters', pickups: 'dive-season-pickups' };
 		const els = Object.fromEntries(Object.entries(slots).map(([k, id]) => [k, document.getElementById(id)]));
-		if (!els.odds) return;
+		if (!els.luck) return;
 		let d;
 		try { d = await dive(); } catch (e) { return; }
 		if (!d) return;
 		nTeams = Object.keys(d.managers).length;
-		els.odds.innerHTML = seasonOdds(d) + seasonLuck(d);
+		els.luck.innerHTML = '<p class="note pointer">Playoff and title odds, and how the weekly forecasts are doing, are on the <a href="forecasts.html">Forecasts page</a>.</p>' + seasonLuck(d);
 		if (els.starters) els.starters.innerHTML = seasonStarters(d);
 		if (els.pickups) els.pickups.innerHTML = seasonPickups(d);
-		if (els.forecasts) els.forecasts.innerHTML = seasonForecasts(d);
 		const sel = document.getElementById('relied-team');
 		if (sel) {
 			reliedChoice = reliedChoice || sel.value;
@@ -365,8 +366,8 @@
 		}
 		drawTop20(d);
 		// These sections describe the current season only; hide them when the page's season picker is on another year.
-		const picker = document.getElementById('season-select');
 		// The picker starts with a placeholder and is filled in later by league-data.js, so recheck when its options change.
+		const picker = document.getElementById('season-select');
 		const sync = () => {
 			const chosen = picker && /^\d+$/.test(picker.value) ? picker.value : null;
 			const current = !chosen || chosen === d.league_id;
@@ -377,6 +378,56 @@
 			new MutationObserver(sync).observe(picker, { childList: true });
 		}
 		sync();
+	}
+
+	// ------------------------------------------------------------ forecasts page (forecasts.html)
+
+	function fcThisWeek(d, r) {
+		if (!r || r.season !== d.season || r.week <= d.week) {
+			return section('dive-this-week', `Week ${d.week + 1}`, '', `<p class="note">Week ${d.week + 1}'s forecasts lock Thursday morning, before the first kickoff. Until then, week ${d.week}'s results against its forecast are on <a href="weekly.html">Recaps</a>.</p>`, '');
+		}
+		const by = Object.fromEntries(r.managers.map((m) => [m.username, m]));
+		const rng = (m) => (m ? `${f1(m.p50)} <small>(${f1(m.p10)}–${f1(m.p90)})</small>` : '');
+		const rows = r.matchups.map((g) => {
+			const a = by[g.a], b = by[g.b];
+			return `<tr><td>${who(d, g.a)}</td><td><strong>${pct(g.p_a)}</strong></td><td>${rng(a)}</td><td>${who(d, g.b)}</td><td><strong>${pct(g.p_b)}</strong></td><td>${rng(b)}</td></tr>`;
+		}).join('');
+		const body = '<p class="note">Win probability, then the projected score with its 80% range. Live scores are on <a href="index.html">This Week</a>.</p>' +
+			'<div class="table-wrapper"><table class="dive-table"><thead><tr><th>Team</th><th>Win</th><th>Projected</th><th>Opponent</th><th>Win</th><th>Projected</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+		return section('dive-this-week', `Week ${r.week} ${fcTag(`locked ${shortDate(r.generated)}`)}`, '', body, '');
+	}
+
+	function fcByWeek(d) {
+		const s = d.grading.season;
+		if (!s) return '';
+		const weeks = [...new Set(s.matchups.map((m) => m.week))].sort((a, b) => a - b);
+		const rows = weeks.map((w) => {
+			const ms = s.matchups.filter((m) => m.week === w);
+			const fav = ms.filter((m) => !m.upset).length;
+			const brier = ms.reduce((t, m) => t + (m.p_a - (m.pts_a > m.pts_b ? 1 : 0)) ** 2, 0) / ms.length;
+			const tw = Object.values(d.teams).map((t) => t.weeks.find((x) => x.week === w)).filter((x) => x && x.p10 != null);
+			const inside = tw.filter((x) => x.score >= x.p10 && x.score <= x.p90).length;
+			return `<tr><td><a href="weekly.html">${w}</a></td><td>${fav}–${ms.length - fav}</td><td>${ms.length - fav}</td><td>${brier.toFixed(3)}</td><td>${inside}/${tw.length}</td></tr>`;
+		}).join('');
+		const total = `<tr class="total"><td>Season</td><td>${s.favorite_wins}–${s.games - s.favorite_wins}</td><td>${s.games - s.favorite_wins}</td><td>${s.brier.toFixed(3)}</td><td>${s.covered}/${s.team_weeks}</td></tr>`;
+		const body = '<p class="note">Each week\'s locked forecasts, graded once the games were played. A Brier score of 0.250 is what always saying 50% would get; lower is better.</p>' +
+			'<div class="table-wrapper"><table class="dive-table"><thead><tr><th>Week</th><th>Favorites</th><th>Upsets</th><th>Brier</th><th>Inside 80% band</th></tr></thead><tbody>' + rows + total + '</tbody></table></div>';
+		return section('dive-by-week', 'Week by week', '', body, '');
+	}
+
+	async function renderForecasts() {
+		const el = document.getElementById('fc-week');
+		if (!el) return;
+		let d;
+		try { d = await dive(); } catch (e) { return; }
+		if (!d) return;
+		nTeams = Object.keys(d.managers).length;
+		let r = null;
+		try { r = await getJSON('assets/data/week_report.json'); } catch (e) { r = null; }
+		el.innerHTML = fcThisWeek(d, r);
+		document.getElementById('fc-odds').innerHTML = seasonOdds(d);
+		document.getElementById('fc-weeks').innerHTML = fcByWeek(d);
+		document.getElementById('fc-record').innerHTML = seasonForecasts(d);
 	}
 
 	// ------------------------------------------------------------ profile page (user.html)
@@ -395,29 +446,44 @@
 		const S = d.players.season.teams.find((t) => t.username === username);
 		const T = d.teams[username];
 		if (!L || !S || !T) return;
+		let r = null;
+		try { r = await getJSON('assets/data/week_report.json'); } catch (e) { r = null; }
+		const next = r && r.season === d.season && r.week > d.week ? r.managers.find((m) => m.username === username) : null;
 		const standing = [...d.luck.teams].sort((a, b) => (b.wins + 0.5 * b.ties - a.wins - 0.5 * a.ties) || (b.points_for - a.points_for)).findIndex((t) => t.username === username) + 1;
-		const seed = O && O.p_playoffs > 0 ? O.seed_probs.indexOf(Math.max(...O.seed_probs)) + 1 : null;
-		const tiles = '<div class="scorecard">' +
+		const seed = O && O.p_playoffs > 0 ? roundRow(O.seed_probs).indexOf(Math.max(...roundRow(O.seed_probs))) + 1 : null;
+		const bp = S.best_pickup;
+
+		// What happened: results only, apart from the two luck-vs-forecast numbers, which are marked.
+		const soFar = `<p class="note">Through week ${d.week}. League-wide versions are on the <a href="season.html">Season page</a>.</p>` +
+			'<div class="scorecard">' +
 			tile(`${L.wins}–${L.losses}${L.ties ? '–' + L.ties : ''}`, 'Record', `${ordinal(standing)} in the standings`) +
-			tile(signed(L.luck_vs_forecast), 'Luck vs forecast', `forecasts expected ${f1(L.expected_wins)} wins`) +
-			tile(signed(L.luck_vs_allplay), 'Luck vs all-play', `all-play ${L.allplay_wins}–${L.allplay_losses}`) +
 			tile(`#${L.pf_rank}`, 'Points scored', `${f1(L.points_for)} total; #${L.pa_rank} in points against`) +
-			(O ? tile(pctSmall(O.p_playoffs), 'Make playoffs', seed ? `most likely the ${ordinal(seed)} seed` : 'out in every simulation') : '') +
-			(O && d.playoff_odds.title_odds ? tile(pctSmall(O.p_title), 'Win the title', `reach the final ${pctSmall(O.p_final)}`) : '') +
+			tile(signed(L.luck_vs_allplay), 'Luck vs all-play', `all-play ${L.allplay_wins}–${L.allplay_losses}`) +
+			tile(signed(L.luck_vs_forecast), `Luck vs forecast ${fcMini}`, `forecasts expected ${f1(L.expected_wins)} wins`) +
 			tile(f1(S.bench_points), 'Left on the bench', 'season points a best lineup would have added') +
 			tile(`$${T.faab_spent}`, 'FAAB spent', T.faab_spent ? `${f2(T.waiver_points / T.faab_spent)} starter points per dollar` : 'no winning claims yet') +
-			'</div>';
-		const bp = S.best_pickup;
-		const body = `<p class="note">Through week ${d.week}. League-wide versions of these numbers are on the <a href="season.html">Season page</a>.</p>` + tiles +
-			'<h4>Each week against the Thursday projection</h4><p class="note">Blue bar: the 80% band locked before kickoff. Dash: the projection. Dot: the actual score, green for a win and red for a loss.</p>' +
-			'<div class="chart-box" id="weeks-box" style="height: 320px"><canvas id="weeks-chart"></canvas></div>' +
+			'</div>' +
 			`<h4>Who ${who(d, username)} has relied on</h4><p class="note">Season points scored as a starter. Colors show position: ${POS_LEGEND}. A white outline marks a waiver or free-agent pickup. Labels give the draft slot (round.pick) or how and when the player was added.</p>` +
 			'<p class="note" id="profile-relied-count"></p><div class="chart-box" id="profile-relied-box"><canvas id="profile-relied-chart"></canvas></div>' +
 			'<h4>Pickups</h4>' +
 			`<p>Waiver claims have produced <strong>${f1(T.waiver_points)}</strong> starter points for $${T.faab_spent} of FAAB, and free-agent adds <strong>${f1(T.free_agent_points)}</strong> more.` +
 			(bp ? ` Best pickup: <strong>${esc(bp.name)}</strong> (${esc(bp.pos)}), ${f1(bp.pts)} points in ${plural(bp.starts, 'start')} ${acqBadge(bp.acq)}.` : '') + '</p>';
-		const math = '<p>Luck vs forecast is actual wins minus the sum of the locked weekly win probabilities; luck vs all-play is actual wins minus the share of the league outscored each week, summed. Playoff and title odds come from simulating the rest of the season and the bracket 10,000 times from current rosters and projections. Starter points per dollar counts only waiver claims, since free-agent adds cost nothing. See the Season page\'s notes for details.</p>';
-		el.innerHTML = section('dive-profile-section', `${esc(d.season)} so far`, '', body, math);
+		const soFarMath = '<p>Luck vs all-play is actual wins minus the share of the league outscored each week, summed. Luck vs forecast is actual wins minus the sum of the locked weekly win probabilities. Starter points per dollar counts only waiver claims, since free-agent adds cost nothing.</p>';
+
+		// What will happen: forecasts only.
+		const outlook = '<div class="scorecard">' +
+			(O ? tile(pctSmall(O.p_playoffs), 'Make playoffs', seed ? `most likely the ${ordinal(seed)} seed` : 'out in every simulation') : '') +
+			(O && d.playoff_odds.title_odds ? tile(pctSmall(O.p_title), 'Win the title', `reach the final ${pctSmall(O.p_final)}`) : '') +
+			(next ? tile(pct(next.win_prob), `Week ${r.week} win chance`, `vs ${who(d, next.opponent)}; projected ${f1(next.p50)} (${f1(next.p10)}–${f1(next.p90)})`)
+				: tile('Thu', `Week ${d.week + 1} forecast`, 'locks Thursday before kickoff')) +
+			'</div>' +
+			'<h4>Each week against the Thursday projection</h4><p class="note">Blue bar: the 80% band locked before kickoff. Dash: the projection. Dot: the actual score, green for a win and red for a loss.</p>' +
+			'<div class="chart-box" id="weeks-box" style="height: 320px"><canvas id="weeks-chart"></canvas></div>' +
+			'<p class="note">League-wide odds and the forecasts\' full record are on the <a href="forecasts.html">Forecasts page</a>.</p>';
+		const outlookMath = '<p>Playoff and title odds come from simulating the rest of the season and the bracket 10,000 times from current rosters and projections. Each week\'s band and projection were locked the Thursday before that week\'s games.</p>';
+
+		el.innerHTML = section('dive-profile-section', `${esc(d.season)} so far`, '', soFar, soFarMath) +
+			section('dive-profile-outlook', `Outlook ${fcTag(`simulated after week ${d.week}`)}`, '', outlook, outlookMath);
 		drawWeeks(d, username);
 		drawRelied(d, username, 'profile-relied-chart', 'profile-relied-box', 'profile-relied-count');
 	}
@@ -447,5 +513,6 @@
 		}
 		renderSeason();
 		renderProfile();
+		renderForecasts();
 	});
 })();

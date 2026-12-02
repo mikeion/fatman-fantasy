@@ -22,7 +22,7 @@
 							<li><a href="user.html">Managers</a></li>
 							<li><a href="alltime.html">History</a></li>
 							<li><a href="findings.html">Findings</a></li>
-							<li><a href="draft-report.html">Draft</a></li>
+							<li><a href="forecasts.html">Forecasts</a></li>
 							<li><a href="wrapped.html" class="button primary">2025 Wrapped</a></li>
 						</ul>
 					</nav>
@@ -33,53 +33,57 @@
 					<div class="container findings">
 						<header class="major">
 							<h2>Findings</h2>
-							<p>What the numbers say about how this league works</p>
+							<p>What we've learned about how this league works</p>
 						</header>
 
-						<p class="note">These come from the writeups linked below, which use the four Sleeper seasons, 2022–2025. They'll be refreshed with 2026 after the championship. For this season as it happens, see <a href="season.html">Season</a>.</p>
-
-						<section class="finding">
-							<h3>1. Week to week, it's mostly luck</h3>
-							<p>A manager's lasting quality accounts for about <strong>4%</strong> of the variation in our weekly scores; the rest is week-to-week noise. A manager one standard deviation better than average wins only <strong>55.7%</strong> of weeks. Across 252 public Sleeper leagues the typical share is 29%, where the same edge wins 67.6% of weeks.</p>
-							<p class="caveat">Part of that gap is effort, not skill. Dropping each public league's two lowest-scoring teams cuts the typical share from 29% to 16%, and their worst teams score 80% of the league average against 93% here. Our league has fewer checked-out teams, so luck decides more.</p>
-							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>: 770 manager-weeks here, 252 leagues for comparison. This season's luck table is on <a href="season.html#dive-luck">Season</a>.</p>
+						<section class="finding short-version">
+							<h3>The short version</h3>
+							<p>It's hard to stay on top in this league, and the reason is a compliment. Everyone here is close in skill and everyone keeps playing, so most of what decides a given week is luck: who got hurt, whose kicker hit four field goals, whose receiver disappeared. A manager who is genuinely better than average wins only about 56 games out of 100.</p>
+							<p>Skill still matters. It just shows up slowly. It takes about <strong>seven seasons</strong> of games before a manager's record reliably reflects how good they are. Over one 14-game season, luck can sink a good team or carry an average one, and this season's <a href="season.html#dive-luck">luck table</a> shows who it's happening to right now.</p>
+							<p>The edges that do exist come mostly from the draft. But a good draft is partly luck too, because most early busts are injuries, and drafting well in one era of the league doesn't predict drafting well in the next. The one habit that is both learnable and pays off is working the waiver wire.</p>
 						</section>
 
 						<section class="finding">
-							<h3>2. The draft decides seasons</h3>
-							<p>Of the three things a manager controls, the draft matters most. One standard deviation of draft value is worth about <strong>1.2 wins</strong> a season, lineup choices about 0.5, and waiver pickups about 0.3. Together they explain 38% of season records; the other 62% is schedule, injuries and luck.</p>
-							<p class="caveat">Drafting doesn't carry over between eras of the league: a manager's draft value in one era says almost nothing about the next (r = −0.16, 95% interval −0.67 to +0.46). A good draft looks more like a draft that worked than a lasting skill.</p>
+							<h3>1. Week to week, it's mostly luck</h3>
+							<p>Think of every weekly score as two things added together. One is how good the manager is, which stays about the same from week to week. The other is that week's noise: injuries, matchups, a running back who breaks one long touchdown. In our league, the manager part is only about <strong>4%</strong> of the variation in weekly scores. The other 96% is noise.</p>
+							<p>That's why a manager one standard deviation better than average still wins only about 56 games in 100. It adds up over a career, but in any one week it's barely better than a coin flip.</p>
+							<p>Other leagues aren't like ours. Across 252 public Sleeper leagues, the manager part is typically 29%, and the same better-than-average manager wins about 68 games in 100. A lot of that gap is effort, not genius: those leagues have teams that quit by October. Their worst teams score 80% of their league's average; ours score 93%. Take each league's two lowest-scoring teams out and the typical manager share drops from 29% to 16%. When everybody shows up, luck gets the last word more often.</p>
+							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>: 770 manager-weeks here, 252 leagues for comparison.</p>
+						</section>
+
+						<section class="finding">
+							<h3>2. The draft decides seasons, but not reliably</h3>
+							<p>If you could get only one thing right, get the draft. Across 56 manager-seasons, a draft one standard deviation better than average was worth about <strong>1.2 extra wins</strong>. Setting good lineups was worth about half a win, and working the waiver wire about a third. All three together explain about 38% of a season's record. The other 62% is the schedule, injuries and luck.</p>
+							<p>Here's the twist: drafting well doesn't seem to stick. A manager's draft results in one era of the league say almost nothing about the next (r = −0.16, with a 95% interval from −0.67 to +0.46, which is wide enough to mean "we can't tell"). A great draft looks less like a skill and more like a draft that happened to work.</p>
+							<p>So what can you actually get better at? Of everything we measured, the one habit that is both learnable and clearly rewarded is how often a manager puts in waiver claims.</p>
 							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/two_ways_to_lose.pdf">two_ways_to_lose</a> (56 manager-seasons) and <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>.</p>
 						</section>
 
 						<section class="finding">
-							<h3>3. Early-round busts are mostly injuries</h3>
-							<p>Of the 36 picks in rounds 1–4 that blew up from 2022 to 2025, <strong>26 were injuries</strong>: 72%, with a 95% interval of 56–84%. Among early-round running backs, receivers and tight ends, players under 25 busted 23% of the time (77 picks), against 8% for ages 25–28 (89 picks).</p>
-							<p class="caveat">The age bands were chosen after looking at the data, across about twenty comparisons, so treat the age pattern as a hypothesis. The 2026 draft is the test.</p>
+							<h3>3. Most early-round busts are injuries</h3>
+							<p>When a first- to fourth-round pick blows up, it's tempting to call it a bad pick. Mostly it isn't. Of the 36 early picks that busted from 2022 to 2025, <strong>26 got hurt</strong>. That's 72%, with a 95% interval of 56–84%.</p>
+							<p>Age might matter too. Among early-round running backs, receivers and tight ends, players under 25 busted 23% of the time (77 picks), against 8% for players aged 25 to 28 (89 picks). Treat that one with care, though. The age cutoffs were chosen after looking at the data, out of about twenty comparisons, and if you look at twenty things, one of them will look interesting just by chance. The 2026 draft is the real test.</p>
 							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/why_we_suck.pdf">why_we_suck</a>.</p>
 						</section>
 
 						<section class="finding">
-							<h3>4. Measurable habits barely predict a season</h3>
-							<p>Six things we can measure about each manager predict only <strong>6%</strong> of a season's win rate when tested on seasons the model hasn't seen. Even a perfect model would top out around 23%, because a 14-game season is mostly coin flips.</p>
+							<h3>4. A season is too short to judge a manager</h3>
+							<p>We measured six things about each manager and asked how well they predict a season's win rate, testing only on seasons the model hadn't seen. The answer: about <strong>6%</strong>.</p>
+							<p>That sounds like a failure until you see the ceiling. A 14-game season is so short that even a perfect model, one that knew every manager's true ability, could explain only about 23% of the win rate. The rest is coin flips. Six measurable habits get about a quarter of the way to that ceiling.</p>
 							<p class="source">From <a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/manager_ranks.pdf">manager_ranks</a>.</p>
-						</section>
-
-						<section class="finding">
-							<h3>5. How the weekly forecasts are doing</h3>
-							<p>Every Thursday before kickoff the site locks a win probability and an 80% scoring range for every team, then grades them once the games are played. The running record is on <a href="season.html#dive-forecasts">Season</a>.</p>
 						</section>
 
 						<section class="finding">
 							<h3>Read the writeups</h3>
 							<ul class="writeup-list">
-								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>: how much of a weekly score is the manager, here and in 252 public leagues. The main paper; start here.</li>
+								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/good_manager.pdf">good_manager</a>: how much of a weekly score is the manager, here and in 252 public leagues. The main paper, written for readers with a statistics background.</li>
 								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/two_ways_to_lose.pdf">two_ways_to_lose</a>: draft, pickups and lineups, and two managers who fall short in different ways.</li>
 								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/why_we_suck.pdf">why_we_suck</a>: are early busts bad judgment or injuries?</li>
 								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/manager_ranks.pdf">manager_ranks</a>: how well six measurable habits predict a season.</li>
 								<li><a href="https://github.com/mikeion/fatman-fantasy/blob/main/writeups/manager_detail.pdf">manager_detail</a>: the picks and claims behind two managers' numbers.</li>
 								<li><a href="https://github.com/mikeion/fatman-fantasy/tree/main/writeups#readme">The overview</a>: every writeup, the models behind the site, and ideas for what to study next.</li>
 							</ul>
+							<p class="source">These use the four Sleeper seasons, 2022–2025, and will be refreshed with 2026 after the championship. Forecasts for this season are on <a href="forecasts.html">Forecasts</a>.</p>
 						</section>
 					</div>
 				</div>

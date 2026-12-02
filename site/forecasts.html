@@ -1,0 +1,89 @@
+<!DOCTYPE HTML>
+<html>
+	<head>
+		<title>Forecasts - Fantasy League Dashboard</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/dashboard.css" />
+		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
+	</head>
+	<body class="is-preload">
+		<div id="page-wrapper">
+
+			<!-- Header -->
+				<header id="header">
+					<h1 id="logo"><a href="index.html">Fantasy Dashboard</a></h1>
+					<nav id="nav">
+						<ul>
+							<li><a href="index.html">This Week</a></li>
+							<li><a href="weekly.html">Recaps</a></li>
+							<li><a href="season.html">Season</a></li>
+							<li><a href="user.html">Managers</a></li>
+							<li><a href="alltime.html">History</a></li>
+							<li><a href="findings.html">Findings</a></li>
+							<li><a href="forecasts.html">Forecasts</a></li>
+							<li><a href="wrapped.html" class="button primary">2025 Wrapped</a></li>
+						</ul>
+					</nav>
+				</header>
+
+			<!-- Main -->
+				<div id="main" class="wrapper style1">
+					<div class="container forecasts">
+						<header class="major">
+							<h2>Forecasts</h2>
+							<p>What should happen, and how often we've been right</p>
+						</header>
+
+						<p class="note">Everything else on this site describes what already happened. This page is the one place that looks ahead. Each forecast is locked before the games it's about, then graded once they're played.</p>
+
+						<!-- Drawn by assets/js/dive.js from week_report.json and the latest weekly analysis -->
+						<div id="fc-week"></div>
+						<div id="fc-odds"></div>
+						<div id="fc-weeks"></div>
+						<div id="fc-record"></div>
+
+						<section class="dive-section explainer" id="how-it-works">
+							<h3>How the forecasts work</h3>
+							<p>Every Thursday morning, before the first kickoff, the site looks at each team's starting lineup and asks a simple question: if this week were played 10,000 times, how often would each team win?</p>
+							<p>To answer that, it needs to know how wrong projections usually are. A receiver projected for 12 points almost never scores exactly 12. Some weeks he scores 30, some weeks 2, and some weeks he gets hurt on the first drive and scores nothing. We have two full seasons of Sleeper's projections, 2024 and 2025, sitting next to what actually happened. So for each starter, the site takes his projection and adds a miss drawn from the real misses of players like him: same position, similar projection. Do that for all ten starters and add them up, and you have one way the week could go. Do it 10,000 times and you have the whole spread of ways it could go.</p>
+							<p>The numbers come straight from that spread. A team's win chance is the share of those 10,000 weeks it wins. Its 80% range is the middle of the spread: one week in ten it would score below the bottom of the range, and one week in ten above the top.</p>
+							<p>Then the forecast is locked. Nobody gets to touch it after kickoff, which is what makes grading it fair.</p>
+							<h4>How we grade them</h4>
+							<p>A forecast that says 70% should be wrong about 3 times in 10. If our 70% favorites won every single game, the forecasts would be too timid; if they won only half, too confident. The calibration table checks exactly that, one band of probabilities at a time. The Brier score boils a whole season down to one number: calling every game a coin flip scores 0.250, and lower is better.</p>
+							<p>The 80% ranges get the same treatment. If they're honest, about four team scores in five land inside them. If fewer do, the ranges are too narrow, and the forecasts are more sure of themselves than they should be. The most likely culprit is that each starter's miss is drawn on its own, when in real life a quarterback and his top receiver rise and fall together. Treat them as independent and a team looks steadier than it really is. Fixing that is on the list.</p>
+							<h4>Playoff and title odds</h4>
+							<p>Every Tuesday the site plays out the rest of the season the same way, 10,000 times over: the remaining regular-season games, then Sleeper's bracket, where the 1 seed plays the 8, the 4 plays the 5, and so on. Ties in the standings go to points scored, which matches how Sleeper seeds the bracket. Two simplifications to keep in mind: every team is assumed to start its best lineup, which flatters anyone who forgets to set theirs, and every team keeps today's roster.</p>
+							<p class="source">The code is <code>week_report.py</code> (the Thursday forecasts) and <code>weekly_dive.py</code> (the odds and grading). The <a href="https://github.com/mikeion/fatman-fantasy/tree/main/writeups#readme">writeups overview</a> covers the models in more detail.</p>
+						</section>
+
+						<section class="dive-section" id="preseason">
+							<h3>Before the season</h3>
+							<p>The <a href="draft-report.html">2026 draft report</a> made the season's first forecasts: each team's projected Week 1 lineup with its 80% range, Week 1 win chances, and which picks were reaches.</p>
+						</section>
+					</div>
+				</div>
+
+			<!-- Footer -->
+				<footer id="footer">
+					<ul class="copyright">
+						<li>&copy; Fantasy League Dashboard</li><li>Design: <a href="http://html5up.net">HTML5 UP</a></li>
+					</ul>
+				</footer>
+
+		</div>
+
+		<!-- Scripts -->
+			<script src="assets/js/jquery.min.js"></script>
+			<script src="assets/js/jquery.scrolly.min.js"></script>
+			<script src="assets/js/jquery.dropotron.min.js"></script>
+			<script src="assets/js/jquery.scrollex.min.js"></script>
+			<script src="assets/js/browser.min.js"></script>
+			<script src="assets/js/breakpoints.min.js"></script>
+			<script src="assets/js/util.js"></script>
+			<script src="assets/js/main.js"></script>
+			<script src="assets/js/dive.js"></script>
+
+	</body>
+</html>
