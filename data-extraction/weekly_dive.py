@@ -72,6 +72,7 @@ class Season:
         self.transactions = [t for w in range(1, last + 1)
                              for t in fetch(f"{API}/league/{LEAGUE_ID}/transactions/{w}") if t["status"] == "complete"]
         self.rosters = {r["roster_id"]: r for r in fetch(f"{API}/league/{LEAGUE_ID}/rosters")}
+        self.bracket = fetch(f"{API}/league/{LEAGUE_ID}/winners_bracket") or []
         users = {u["user_id"]: u for u in fetch(f"{API}/league/{LEAGUE_ID}/users")}
         picks = fetch(f"{API}/draft/{self.league['draft_id']}/picks")
         self.players = fetch(f"{API}/players/nfl")
@@ -281,14 +282,36 @@ def luck(S, through):
     return {"weeks": weeks, "games": games, "teams": sorted(out, key=lambda x: x["luck_vs_forecast"])}
 
 
+def bracket_shape(S):
+    """Sleeper's winners bracket as (first-round match ids, semifinal match ids, final match id), or None.
+
+    For 8 teams the first round is seeds 1v8, 4v5, 3v6, 2v7 (games 1-4), the
+    winners of games 1-2 and 3-4 meet, and those winners play the final."""
+    r1 = sorted((m for m in S.bracket if m.get("r") == 1), key=lambda m: m["m"])
+    semis = sorted((m for m in S.bracket if m.get("r") == 2 and "w" in (m.get("t1_from") or {})), key=lambda m: m["m"])
+    final = [m for m in S.bracket if m.get("r") == 3 and m.get("p") == 1]
+    if S.playoff_teams != 8 or len(r1) != 4 or len(semis) != 2 or len(final) != 1:
+        return None
+    feeds = [(s["t1_from"]["w"], s["t2_from"]["w"]) for s in semis]
+    if feeds != [(r1[0]["m"], r1[1]["m"]), (r1[2]["m"], r1[3]["m"])]:
+        return None
+    return r1, semis, final[0]
+
+
+SEED_PAIRS = [(1, 8), (4, 5), (3, 6), (2, 7)]   # first-round games 1-4 of Sleeper's 8-team bracket
+
+
 def playoff_odds(S, after_week, standings):
-    """Simulate the rest of the regular season from current rosters and Sleeper's projections."""
+    """Simulate the rest of the regular season and the playoff bracket from current rosters and Sleeper's projections."""
     remaining = [w for w in range(after_week + 1, S.reg_weeks + 1)]
+    shape = bracket_shape(S)
+    round_weeks = [S.reg_weeks + 1, S.reg_weeks + 2, S.reg_weeks + 3]
+    play_weeks = [w for w in round_weeks if w > after_week] if shape else []
     rng = random.Random(S.season + str(after_week))
     residuals = load_residuals()
     position = S.position
     team_sims = {}
-    for w in remaining:
+    for w in remaining + play_weeks:
         proj = projections(S.season, w)
         for rid, roster in S.rosters.items():
             pids = roster.get("players") or []
@@ -310,6 +333,14 @@ def playoff_odds(S, after_week, standings):
     base_pf = {rid: by_user[S.username(rid)]["points_for"] for rid in rids}
     seeds = {rid: [0] * S.playoff_teams for rid in rids}
     final_wins = {rid: [] for rid in rids}
+    went = {stage: collections.Counter() for stage in ("semis", "final", "title")}
+    known = {m["m"]: m["w"] for m in S.bracket if m.get("w")}     # playoff games already decided
+
+    def game(match, a, b, week, i):
+        if match["m"] in known:
+            return known[match["m"]]
+        return a if team_sims[(week, a)][i] > team_sims[(week, b)][i] else b
+
     for i in range(SIMS):
         wins, pf = dict(base_w), dict(base_pf)
         for w, a, b in schedule:
@@ -321,22 +352,40 @@ def playoff_odds(S, after_week, standings):
             seeds[rid][seed] += 1
         for rid in rids:
             final_wins[rid].append(wins[rid])
+        if shape:
+            r1, semis, final = shape
+            if after_week >= S.reg_weeks:          # field is set: use Sleeper's actual bracket
+                pairs = [(m["t1"], m["t2"]) for m in r1]
+            else:
+                pairs = [(order[a - 1], order[b - 1]) for a, b in SEED_PAIRS]
+            r1_winners = [game(m, a, b, round_weeks[0], i) for m, (a, b) in zip(r1, pairs)]
+            finalists = [game(semis[0], r1_winners[0], r1_winners[1], round_weeks[1], i),
+                         game(semis[1], r1_winners[2], r1_winners[3], round_weeks[1], i)]
+            champ = game(final, finalists[0], finalists[1], round_weeks[2], i)
+            went["semis"].update(r1_winners); went["final"].update(finalists); went["title"][champ] += 1
     teams = []
     for rid in rids:
         made = sum(seeds[rid])
-        teams.append({"username": S.username(rid), "p_playoffs": round(made / SIMS, 4),
-                      "seed_probs": [round(c / SIMS, 4) for c in seeds[rid]],
-                      "median_wins": statistics.median(final_wins[rid]),
-                      "record_now": f"{by_user[S.username(rid)]['wins']}-{by_user[S.username(rid)]['losses']}"
-                                    + (f"-{by_user[S.username(rid)]['ties']}" if by_user[S.username(rid)]["ties"] else "")})
+        u = by_user[S.username(rid)]
+        row = {"username": S.username(rid), "p_playoffs": round(made / SIMS, 4),
+               "seed_probs": [round(c / SIMS, 4) for c in seeds[rid]],
+               "median_wins": statistics.median(final_wins[rid]),
+               "record_now": f"{u['wins']}-{u['losses']}" + (f"-{u['ties']}" if u["ties"] else "")}
+        if shape:
+            row.update({f"p_{stage}": round(went[stage][rid] / SIMS, 4) for stage in went})
+        teams.append(row)
     total = sum(t["p_playoffs"] for t in teams)
     assert abs(total - S.playoff_teams) < 0.01, f"playoff probabilities sum to {total}, not {S.playoff_teams}"
     for k in range(S.playoff_teams):
         col = sum(t["seed_probs"][k] for t in teams)
         assert abs(col - 1) < 0.01, f"seed {k + 1} probabilities sum to {col}, not 1"
-    return {"after_week": after_week, "remaining_weeks": remaining, "sims": SIMS,
-            "playoff_teams": S.playoff_teams, "tiebreak": "wins, then points for",
-            "teams": sorted(teams, key=lambda t: (-t["p_playoffs"], -t["seed_probs"][0]))}
+    if shape:
+        for stage, n in (("semis", 4), ("final", 2), ("title", 1)):
+            total = sum(t[f"p_{stage}"] for t in teams)
+            assert abs(total - n) < 0.01, f"P({stage}) sums to {total}, not {n}"
+    return {"after_week": after_week, "remaining_weeks": remaining, "playoff_weeks": play_weeks, "sims": SIMS,
+            "playoff_teams": S.playoff_teams, "tiebreak": "wins, then points for", "title_odds": bool(shape),
+            "teams": sorted(teams, key=lambda t: (-t["p_playoffs"], -t.get("p_title", 0), -t["seed_probs"][0]))}
 
 
 def player_row(S, pid, rid, week, pts):
@@ -407,13 +456,45 @@ def players(S, week):
                        "top_starters": top20}}
 
 
+def team_profiles(S, week, season_players):
+    """Per-manager data for the profile pages: each week's score against its locked
+    projection, and what waiver and free-agent pickups cost and returned."""
+    spent = collections.Counter()
+    for t in S.transactions:
+        if t["type"] == "waiver" and t["leg"] <= week:
+            for _pid, rid in (t.get("adds") or {}).items():
+                spent[rid] += (t.get("settings") or {}).get("waiver_bid") or 0
+    starters = {t["username"]: t["starters"] for t in season_players["teams"]}
+    out = {}
+    for rid in S.managers:
+        u = S.username(rid)
+        weeks = []
+        for w in S.scored:
+            pts = S.points[w]
+            if w > week or rid not in pts:
+                continue
+            snap = S.snapshots.get(w)
+            m = next((x for x in snap["managers"] if x["roster_id"] == rid), None) if snap else None
+            o = S.opponent[w].get(rid)
+            weeks.append({"week": w, "score": round(pts[rid], 2),
+                          "opponent": S.username(o) if o else None, "opp_score": round(pts[o], 2) if o else None,
+                          "result": None if o is None else "W" if pts[rid] > pts[o] else "T" if pts[rid] == pts[o] else "L",
+                          "p10": m["p10"] if m else None, "p50": m["p50"] if m else None, "p90": m["p90"] if m else None,
+                          "win_prob": m.get("win_prob") if m else None})
+        rows = starters.get(u, [])
+        out[u] = {"weeks": weeks, "faab_spent": spent[rid],
+                  "waiver_points": round(sum(r["pts"] for r in rows if r["acq"]["how"] == "waiver"), 2),
+                  "free_agent_points": round(sum(r["pts"] for r in rows if r["acq"]["how"] == "free_agent"), 2)}
+    return out
+
+
 # ---------------------------------------------------------------- build
 
 def build(S, week, with_odds):
     path = DIVES / f"{S.season}_w{week:02d}.json"
     lk = luck(S, week)
     odds = None
-    if with_odds and week < S.reg_weeks:
+    if with_odds and week < S.reg_weeks + 3:       # until the final has been played
         odds = playoff_odds(S, week, lk["teams"])
     elif path.exists():
         odds = json.loads(path.read_text()).get("playoff_odds")
@@ -425,11 +506,11 @@ def build(S, week, with_odds):
             assert abs(total - pf[t["username"]]) < 0.1, \
                 f"{t['username']}: season starter points {total:.2f} != points for {pf[t['username']]:.2f}"
     dive = {"generated": datetime.datetime.now().isoformat(timespec="minutes"),
-            "season": S.season, "week": week, "league": S.league["name"],
+            "season": S.season, "week": week, "league": S.league["name"], "league_id": LEAGUE_ID,
             "regular_season_weeks": S.reg_weeks, "playoff_teams": S.playoff_teams,
             "managers": {m["username"]: m for m in S.managers.values()},
             "grading": {"week": grade(S, [week]), "season": grade(S, [w for w in S.scored if w <= week])},
-            "luck": lk, "playoff_odds": odds, "players": pl}
+            "luck": lk, "playoff_odds": odds, "players": pl, "teams": team_profiles(S, week, pl["season"])}
     DIVES.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(dive, separators=(",", ":")))
     season = dive["grading"]["season"]
