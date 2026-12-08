@@ -156,7 +156,9 @@ async function showWeek(week) {
 		note.textContent = `Projections locked ${snap.generated.replace('T', ' ')} from each manager's starters. ` +
 			(played ? (final ? 'Graded against the final scores.' : 'Scores update live.') : 'Nothing has kicked off yet.');
 	} else {
-		note.textContent = 'No projection snapshot for this week.';
+		note.textContent = week !== currentWeek || !inSeason ? 'No forecast was locked for this week.'
+			: played ? `Week ${week}'s forecast hasn't been locked yet. Win chances appear once Thursday's run finishes.`
+			: `Win chances for week ${week} lock Thursday morning, before the first kickoff.`;
 	}
 
 	const byId = {};
