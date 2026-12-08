@@ -262,6 +262,8 @@
 	// Once a stage has been played, its "probability" is a fact: show In/Out, Won/Lost or the real seed, not 99%+.
 	const settledStages = (O, d) => ({ playoffs: O.after_week >= d.regular_season_weeks, round1: O.after_week >= d.regular_season_weeks + 1, final: O.after_week >= d.regular_season_weeks + 2 });
 	const stage = (p, settled, yes, no) => (settled ? (p >= 1 ? yes : no) : pctSmall(p));
+	// With one regular-season week left the dive knows exactly who has clinched a spot or been eliminated (weekly_dive.py, clinch_scenarios)
+	const clinchState = (d, u) => (!d.clinch ? null : d.clinch.clinched.includes(u) ? 'Clinched' : d.clinch.eliminated.includes(u) ? 'Out' : null);
 	// knocked out of the bracket by a round already played
 	const eliminated = (t, st) => (st.round1 && t.p_semis < 1) || (st.final && t.p_final < 1);
 
@@ -278,7 +280,7 @@
 			(fav ? `Title favorite: ${who(d, fav.username)} at ${pct(fav.p_title)}.` : '');
 		const likely = (t) => { const r = roundRow(t.seed_probs), k = r.indexOf(Math.max(...r)); return t.p_playoffs <= 0 ? '—' : st.playoffs ? ordinal(k + 1) : `${ordinal(k + 1)} (${r[k]}%)`; };
 		const rows = O.teams.map((t) => `<tr><td><a href="user.html?username=${encodeURIComponent(t.username)}">${who(d, t.username)}</a></td><td>${esc(t.record_now)}</td>` +
-			`<td><span class="bar" style="--p:${t.p_playoffs}"></span>${stage(t.p_playoffs, st.playoffs, 'In', 'Out')}</td><td>${likely(t)}</td>` +
+			`<td><span class="bar" style="--p:${t.p_playoffs}"></span>${clinchState(d, t.username) || stage(t.p_playoffs, st.playoffs, 'In', 'Out')}</td><td>${likely(t)}</td>` +
 			(title ? `<td>${t.p_playoffs > 0 ? stage(t.p_semis, st.round1, 'Won', 'Lost') : '—'}</td><td>${t.p_playoffs > 0 ? (eliminated(t, st) ? 'Out' : stage(t.p_final, st.final, 'In', 'Out')) : '—'}</td><td><strong>${t.p_playoffs > 0 && eliminated(t, st) ? 'Out' : t.p_playoffs > 0 || !st.playoffs ? pctSmall(t.p_title) : '—'}</strong></td>` : '') + '</tr>').join('');
 		const seeds = st.playoffs ? '' : '<details class="seeds"><summary>Chance of each seed</summary><div class="table-wrapper"><table class="dive-table odds"><thead><tr><th>Manager</th>' +
 			O.teams[0].seed_probs.map((_, i) => `<th>${ordinal(i + 1)}</th>`).join('') + '</tr></thead><tbody>' +
@@ -490,12 +492,14 @@
 		const outlook = '<div class="scorecard">' +
 			(O ? (st && st.playoffs
 				? tile(O.p_playoffs >= 1 ? 'In' : 'Out', 'Playoffs', O.p_playoffs >= 1 ? `the ${ordinal(seed)} seed` + (st.round1 ? (O.p_semis >= 1 ? ', won round 1' : ', lost in round 1') : '') : 'missed the playoffs')
+				: clinchState(d, username) === 'Clinched' ? tile('Clinched', 'Playoffs', `in whatever happens in week ${d.clinch.week}; most likely the ${ordinal(seed)} seed`)
+				: clinchState(d, username) === 'Out' ? tile('Out', 'Playoffs', `eliminated whatever happens in week ${d.clinch.week}`)
 				: tile(pctSmall(O.p_playoffs), 'Make playoffs', seed ? `most likely the ${ordinal(seed)} seed` : 'out in every simulation')) : '') +
 			(O && d.playoff_odds.title_odds && O.p_playoffs > 0 ? (eliminated(O, st)
 				? tile('Out', 'Win the title', 'knocked out of the bracket')
 				: tile(pctSmall(O.p_title), 'Win the title', st.final ? 'in the final' : `reach the final ${pctSmall(O.p_final)}`)) : '') +
 			(next ? tile(pct(next.win_prob), `Week ${r.week} win chance`, `vs ${who(d, next.opponent)}; projected ${f1(next.p50)} (${f1(next.p10)}–${f1(next.p90)})`)
-				: tile('Thu', `Week ${d.week + 1} forecast`, 'locks Thursday before kickoff')) +
+				: tile('Thu', `Week ${d.week + 1} forecast`, 'appears once Thursday\'s forecast is locked')) +
 			'</div>' +
 			'<h4>Each week against the Thursday projection</h4><p class="note">Blue bar: the 80% band locked before kickoff. Dash: the projection. Dot: the actual score, green for a win and red for a loss.</p>' +
 			'<div class="chart-box" id="weeks-box" style="height: 320px"><canvas id="weeks-chart"></canvas></div>' +
@@ -520,7 +524,7 @@
 			return `<a class="team-card manager-card" href="user.html?username=${encodeURIComponent(t.username)}">` +
 				(m.avatar ? `<img src="${esc(m.avatar)}" alt="" loading="lazy">` : '<span class="avatar-blank"></span>') +
 				`<span class="who"><strong>${who(d, t.username)}</strong><small>${teamName(d, t.username)}</small></span>` +
-				`<span class="nums">${ordinal(i + 1)} · ${t.wins}–${t.losses}${t.ties ? '–' + t.ties : ''}` + (o ? `<small>playoffs ${pctSmall(o.p_playoffs)}</small>` : '') + '</span></a>';
+				`<span class="nums">${ordinal(i + 1)} · ${t.wins}–${t.losses}${t.ties ? '–' + t.ties : ''}` + (o ? `<small>${clinchState(d, t.username) === 'Clinched' ? 'clinched a playoff spot' : clinchState(d, t.username) === 'Out' ? 'eliminated' : `playoffs ${pctSmall(o.p_playoffs)}`}</small>` : '') + '</span></a>';
 		}).join('');
 		el.innerHTML = section('dive-directory', `${esc(d.season)} managers`, '',
 			`<p class="note">In standings order through week ${d.week}. Past managers are on the <a href="alltime.html">History</a> page.</p><div class="team-cards manager-grid">${cards}</div>`, '');

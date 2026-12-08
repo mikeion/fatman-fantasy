@@ -212,8 +212,10 @@ async function loadPlayoffOdds() {
 		if (dive.league_id !== LEAGUE_ID || !dive.playoff_odds) return;
 		// once the regular season is over, the field is set: say In or Out rather than 99%+ or 0%
 		const settled = dive.week >= dive.regular_season_weeks;
+		// with one week left the dive knows exactly who has clinched or been eliminated (weekly_dive.py, clinch_scenarios)
+		const known = (u) => dive.clinch?.clinched.includes(u) ? 'Clinched' : dive.clinch?.eliminated.includes(u) ? 'Out' : null;
 		playoffOdds = Object.fromEntries(dive.playoff_odds.teams.map(t =>
-			[t.username, settled ? (t.p_playoffs > 0.5 ? 'In' : 'Out') : oddsText(t.p_playoffs)]));
+			[t.username, settled ? (t.p_playoffs > 0.5 ? 'In' : 'Out') : known(t.username) || oddsText(t.p_playoffs)]));
 		renderStandings();
 		if (dive.clinch && inSeason && currentWeek === dive.clinch.week) renderClinch(dive);
 	} catch (e) {
@@ -236,19 +238,24 @@ function renderClinch(dive) {
 			: `Outscore ${m(c.of).name} by ${(0.01 - c.lead).toFixed(2)}+ this week`;
 		return `Finish behind ${m(c.of).name} in total points`;
 	};
-	const way = (w) => w.needs.map(need).join(' <span class="and">+</span> ');
+	// how often a line happened in the simulated week; the lines overlap, so they don't add up
+	const share = (p) => p >= 0.995 ? '99%+' : p >= 0.01 ? `${Math.round(p * 100)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%';
+	const way = (w) => `<li><span class="txt">${w.needs.map(need).join(' <span class="and">+</span> ')}</span><span class="p">${share(w.p)}</span></li>`;
+	const overall = Object.fromEntries(dive.playoff_odds.teams.map(t => [t.username, t.p_playoffs]));
 	const avatar = (u) => esc(m(u).avatar || DEFAULT_AVATAR);
 	const cards = C.teams.map(t => `<div class="clinch-card">
-		<div class="clinch-head"><img src="${avatar(t.username)}" alt=""><div class="who"><strong>${m(t.username).name}</strong><small>${m(t.username).team} · ${t.record}</small></div></div>
-		${t.ways.length ? `<div class="clinch-label">In with any one of these</div><ul class="clinch-ways">${t.ways.map(w => `<li>${way(w)}</li>`).join('')}</ul>` : ''}
-		${t.long_shots.length ? `<div class="clinch-label">${t.ways.length ? 'Or a long shot' : 'In only with a long shot'}</div><ul class="clinch-ways long-shots">${t.long_shots.map(w => `<li>${way(w)}</li>`).join('')}</ul>` : ''}
+		<div class="clinch-head"><img src="${avatar(t.username)}" alt=""><div class="who"><strong>${m(t.username).name}</strong><small>${m(t.username).team} · ${t.record}</small></div>
+			${t.username in overall ? `<div class="clinch-odds"><strong>${oddsText(overall[t.username])}</strong><small>to make it</small></div>` : ''}</div>
+		${t.ways.length ? `<div class="clinch-label">In with any one of these</div><ul class="clinch-ways">${t.ways.map(way).join('')}</ul>` : ''}
+		${t.long_shots.length ? `<div class="clinch-label">${t.ways.length ? 'Or a long shot' : 'In only with a long shot'}</div><ul class="clinch-ways long-shots">${t.long_shots.map(way).join('')}</ul>` : ''}
 	</div>`);
 	const names = (list) => list.map(u => m(u).name).join(', ') || 'nobody yet';
 	document.getElementById('clinch-title').textContent = `Playoff picture going into week ${C.week}`;
 	document.getElementById('clinch-note').innerHTML =
 		`Week ${C.week} is the last week of the regular season. The top ${C.spots} make the playoffs, and ties on wins go to total points. ` +
-		`A team below is in if any one line on its card happens. Long shots happened in fewer than 1 in ${Math.round(1 / C.long_shot).toLocaleString()} ` +
-		`of the simulated week ${C.week}s <a class="tag-forecast mini" href="forecasts.html" title="Uses the playoff-odds simulation">F</a>.`;
+		`A team below is in if any one line on its card happens. The lines themselves are certain; the percentages are how often each one happened in ` +
+		`${C.sims.toLocaleString()} simulated week ${C.week}s <a class="tag-forecast mini" href="forecasts.html" title="From the playoff-odds simulation">F</a>. ` +
+		`The lines overlap, so they don't add up to the team's chance in the corner. Long shots happened less than 1 in ${Math.round(1 / C.long_shot).toLocaleString()} times.`;
 	document.getElementById('clinch-grid').innerHTML = cards.join('');
 	document.getElementById('clinch-settled').innerHTML =
 		`<strong>Clinched:</strong> ${names(C.clinched)}. <strong>Eliminated:</strong> ${names(C.eliminated)}.`;

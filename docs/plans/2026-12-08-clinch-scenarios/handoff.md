@@ -6,6 +6,7 @@ Updated 2026-12-08 by Claude Code. Branch: main (commit a454e52, pushed at Mike'
 - `data-extraction/weekly_dive.py`: `clinch_scenarios()` and `prime_implicants()`; `playoff_odds()` now returns `(odds, clinch)`; dives carry a top-level `clinch` (kept on rebuilds of older weeks, like `playoff_odds`).
 - `site/index.html`, `site/assets/js/dashboard.js` (`renderClinch`), `site/assets/css/dashboard.css`: the section, shown only while the latest dive has `clinch` and Sleeper's current week is its week.
 - `site/assets/data/dives/2026_w13.json` built and committed ahead of the scheduled Tuesday run.
+- Follow-ups the same day, at Mike's request: each card shows the team's overall chance and each line's simulated share (lines overlap, so they don't add up; long shots read "<0.1%"). Wherever playoff odds appear (homepage standings, the Forecasts/Season odds table, profiles, the Managers list), teams the dive marks clinched or eliminated now read "Clinched" or "Out" instead of the capped "99%+" or "0%". The pre-lock note on Home and the profile tile no longer promise the lock lands before the first kickoff: GitHub started both of week 13's Thursday runs on Friday at 08:20 and 09:11 UTC, after Thursday night's game.
 
 ## Unverified
 - The scheduled Tuesday run (late as usual) will rebuild week 13 with the same code: same conditions, chances shifted by waivers and new projections. Not yet seen.

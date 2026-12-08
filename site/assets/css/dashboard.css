@@ -146,8 +146,14 @@
 .clinch-head .who small { color: #7a7b85; font-size: 0.75em; }
 .clinch-label { font-size: 0.7em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #2e8b57; margin: 0.4em 0 0.3em; }
 .clinch-ways { list-style: none; margin: 0; padding: 0; font-size: 0.85em; line-height: 1.4; }
-.clinch-ways li { background: #f1f2f6; border-radius: 4px; padding: 0.35em 0.7em; margin: 0; }
-.clinch-ways li + li::before { content: 'or'; display: block; font-size: 0.75em; color: #7a7b85; margin: -0.15em 0 0.15em; }
+.clinch-head .clinch-odds { margin-left: auto; text-align: right; line-height: 1.2; }
+.clinch-head .clinch-odds strong { display: block; font-size: 1.4em; color: #1c1d26; }
+.clinch-head .clinch-odds small { color: #7a7b85; font-size: 0.7em; }
+.clinch-ways li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.8em; background: #f1f2f6; border-radius: 4px; padding: 0.35em 0.7em; margin: 0; }
+.clinch-ways li + li::before { content: 'or'; flex-basis: 100%; font-size: 0.75em; color: #7a7b85; margin: -0.15em 0 0.15em; }
+.clinch-ways .txt { flex: 1 1 0; min-width: 0; }
+.clinch-ways .p { margin-left: auto; font-weight: 600; color: #1c1d26; white-space: nowrap; }
+.clinch-ways.long-shots .p { color: #7a7b85; font-weight: normal; }
 .clinch-ways li + li { margin-top: 0.3em; }
 .clinch-ways .and { color: #7a7b85; padding: 0 0.15em; }
 .clinch-ways.long-shots li { background: none; color: #7a7b85; padding: 0.1em 0.7em; }
