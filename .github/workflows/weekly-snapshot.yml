@@ -1,19 +1,24 @@
 name: Weekly projections snapshot
 
-# Thursday morning (before the first game) locks this week's projections,
-# intervals, and win probabilities. Tuesday morning archives the final stat
-# lines for the week just played and builds that week's deep dive. Each run
-# commits the data files, which Netlify then deploys. Times are UTC: 13:23 UTC
-# is 8:23am Eastern.
+# Wednesday night to Thursday (before the first game) locks this week's
+# projections, intervals, and win probabilities. Tuesday morning archives the
+# final stat lines for the week just played and builds that week's deep dive.
+# Each run commits the data files, which Netlify then deploys. Times are UTC:
+# 13:23 UTC is 8:23am Eastern, and 02:23 UTC Thursday is 9:23pm Eastern Wednesday.
 #
-# GitHub starts scheduled runs hours late and can drop them when it's busy,
-# so Thursday has a backup run. Whichever starts first locks the week; the
-# other finds the lock and leaves it alone. Minutes are off the hour because
-# GitHub is busiest at the top of each hour.
+# GitHub starts scheduled runs hours late (8-22 hours since November; both of
+# week 13's Thursday runs started Friday morning, after Thursday night's game)
+# and can drop them when it's busy. So there are three lock runs: Wednesday
+# night, then Thursday morning and midday as backups. Whichever starts first
+# locks the week; the others find the lock and leave it alone. The Wednesday
+# run comes after waivers clear, but if GitHub runs it on time it freezes
+# lineups as set Wednesday night. Minutes are off the hour because GitHub is
+# busiest at the top of each hour.
 on:
   schedule:
-    - cron: "23 13 * * 4"   # Thursday
-    - cron: "23 17 * * 4"   # Thursday backup
+    - cron: "23 2 * * 4"    # Wednesday 9:23pm Eastern (Thursday in UTC)
+    - cron: "23 13 * * 4"   # Thursday backup
+    - cron: "23 17 * * 4"   # Thursday second backup
     - cron: "23 13 * * 2"   # Tuesday
   workflow_dispatch:
 

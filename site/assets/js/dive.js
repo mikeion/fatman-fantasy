@@ -401,7 +401,7 @@
 			return section('dive-this-week', 'This week', '', `<p class="note">The season is over: ${who(d, d.champion)} won the title. The next forecasts come with next season's draft.</p>`, '');
 		}
 		if (!r || r.season !== d.season || r.week <= d.week) {
-			return section('dive-this-week', `Week ${d.week + 1}`, '', `<p class="note">Week ${d.week + 1}'s forecasts lock Thursday morning, before the first kickoff. Until then, week ${d.week}'s results against its forecast are on <a href="weekly.html">Recaps</a>.</p>`, '');
+			return section('dive-this-week', `Week ${d.week + 1}`, '', `<p class="note">Week ${d.week + 1}'s forecasts lock between Wednesday night and Thursday. Until then, week ${d.week}'s results against its forecast are on <a href="weekly.html">Recaps</a>.</p>`, '');
 		}
 		const by = Object.fromEntries(r.managers.map((m) => [m.username, m]));
 		const rng = (m) => (m ? `${f1(m.p50)} <small>(${f1(m.p10)}–${f1(m.p90)})</small>` : '');
@@ -504,7 +504,7 @@
 			'<h4>Each week against the Thursday projection</h4><p class="note">Blue bar: the 80% band locked before kickoff. Dash: the projection. Dot: the actual score, green for a win and red for a loss.</p>' +
 			'<div class="chart-box" id="weeks-box" style="height: 320px"><canvas id="weeks-chart"></canvas></div>' +
 			'<p class="note">League-wide odds and the forecasts\' full record are on the <a href="forecasts.html">Forecasts page</a>.</p>';
-		const outlookMath = '<p>Playoff and title odds come from simulating the rest of the season and the bracket 10,000 times from current rosters and projections. Each week\'s band and projection were locked the Thursday before that week\'s games.</p>';
+		const outlookMath = '<p>Playoff and title odds come from simulating the rest of the season and the bracket 10,000 times from current rosters and projections. Each week\'s band and projection were locked midweek, before that week\'s Sunday games.</p>';
 
 		el.innerHTML = section('dive-profile-section', d.champion ? `${esc(d.season)} season` : `${esc(d.season)} so far`, '', soFar, soFarMath) +
 			(d.champion

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Snapshot this week's matchups with projections, intervals, and win probabilities.
 
-Run Thursday morning, before the first game. Writes two files:
+Run between Wednesday night and Thursday, before the first game (see
+.github/workflows/weekly-snapshot.yml). Writes two files:
 
   site/assets/data/week_report.json              the latest week
   site/assets/data/weeks/{season}_w{week}.json   kept forever

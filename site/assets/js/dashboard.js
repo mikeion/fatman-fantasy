@@ -2,7 +2,7 @@
 
    Live data (scores, records) comes from the Sleeper API in the browser.
    Predictions come from the weekly snapshots in assets/data/weeks/, written
-   by data-extraction/week_report.py every Thursday. A snapshot is never
+   by data-extraction/week_report.py each Wednesday night or Thursday. A snapshot is never
    rewritten after the week is played, so the Forecasts page grades what we
    actually said beforehand. */
 
@@ -157,8 +157,8 @@ async function showWeek(week) {
 			(played ? (final ? 'Graded against the final scores.' : 'Scores update live.') : 'Nothing has kicked off yet.');
 	} else {
 		note.textContent = week !== currentWeek || !inSeason ? 'No forecast was locked for this week.'
-			: played ? `Week ${week}'s forecast hasn't been locked yet. Win chances appear once Thursday's run finishes.`
-			: `Win chances for week ${week} appear once Thursday's forecast is locked.`;
+			: played ? `Week ${week}'s forecast hasn't been locked yet. Win chances appear once the weekly lock runs.`
+			: `Win chances for week ${week} appear once its forecast is locked, between Wednesday night and Thursday.`;
 	}
 
 	const byId = {};
