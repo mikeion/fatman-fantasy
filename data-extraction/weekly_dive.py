@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the weekly deep dive: forecast grading, luck, playoff odds and top players.
+"""Build the weekly deep dive: forecast grading, luck, playoff odds, clinch scenarios and top players.
 
 Run from data-extraction/:
 
@@ -17,12 +17,15 @@ draft_report.py, so its spread matches the Thursday snapshots.
 Dives are not locked the way snapshots are: rerunning a week picks up stat
 corrections. Playoff odds are the exception. They need rosters and projections
 as they stand now, so they are only computed for the latest scored week, and
-rerunning an older week keeps whatever odds its file already has.
+rerunning an older week keeps whatever odds its file already has. With one
+regular-season week left, the odds come with clinch scenarios: for each team
+still alive, every set of results that guarantees it a playoff spot.
 
 Every build checks its own arithmetic and stops if a check fails: league-wide
 luck sums to zero, all-play wins sum to n(n-1)/2 each week, each team's
-starters add up to its score (and over the season to its points for), and
-playoff probabilities sum to the number of playoff spots.
+starters add up to its score (and over the season to its points for),
+playoff probabilities sum to the number of playoff spots, and in every
+simulated last week the clinch scenarios agree with the simulated standings.
 """
 import argparse
 import collections
@@ -386,9 +389,168 @@ def playoff_odds(S, after_week, standings):
         for stage, n in (("semis", 4), ("final", 2), ("title", 1)):
             total = sum(t[f"p_{stage}"] for t in teams)
             assert abs(total - n) < 0.01, f"P({stage}) sums to {total}, not {n}"
-    return {"after_week": after_week, "remaining_weeks": remaining, "playoff_weeks": play_weeks, "sims": SIMS,
+    clinch = None
+    if len(remaining) == 1:      # the last regular-season week: say exactly what each team needs
+        records = {rid: next(t["record_now"] for t in teams if t["username"] == S.username(rid)) for rid in rids}
+        clinch = clinch_scenarios(S, remaining[0], base_w, base_pf, records,
+                                  [(a, b) for _w, a, b in schedule], team_sims)
+    odds = {"after_week": after_week, "remaining_weeks": remaining, "playoff_weeks": play_weeks, "sims": SIMS,
             "playoff_teams": S.playoff_teams, "tiebreak": "wins, then points for", "title_odds": bool(shape),
             "teams": sorted(teams, key=lambda t: (-t["p_playoffs"], -t.get("p_title", 0), -t["seed_probs"][0]))}
+    return odds, clinch
+
+
+LONG_SHOT = 0.001      # a way into the playoffs rarer than this in the simulation is listed as a long shot
+MAX_QUESTIONS = 18     # clinch scenarios are skipped if a team's outcome turns on more yes/no questions than this
+
+
+def cube_table(v, mask, n):
+    """Truth table over n yes/no questions of the condition (v, mask): bit m is set when combination m meets it."""
+    t = 1
+    for i in range(n):
+        if mask >> i & 1:
+            t |= t << (1 << i)
+        elif v >> i & 1:
+            t <<= 1 << i
+    return t
+
+
+def prime_implicants(n, on, dc):
+    """The shortest conditions that guarantee an outcome.
+
+    There are n yes/no questions; a combination of answers is an n-bit number m.
+    `on` and `dc` are truth tables (bit m set) of the combinations with the
+    outcome and of those that can't happen. A condition is (answers, mask),
+    where mask marks the questions it leaves open. The prime conditions of f
+    come from splitting on the last question x: those of f(x=0) and f(x=1)
+    together, plus each prime of f(x=0) that f(x=1) doesn't cover, with x = no,
+    and likewise with x = yes. Unlike Quine-McCluskey, this never lists the
+    longer conditions, which run to millions when a team is nearly in. Conditions
+    whose cases are all covered by a single other condition are dropped, so each
+    one left adds a way the others miss."""
+    memo = {}
+
+    def primes(f, k):
+        if f == 0:
+            return []
+        if f == (1 << (1 << k)) - 1:
+            return [(0, (1 << k) - 1)]
+        if (f, k) not in memo:
+            half, top = 1 << (k - 1), 1 << (k - 1)
+            f0, f1 = f & ((1 << half) - 1), f >> half
+            memo[(f, k)] = ([(v, m | top) for v, m in primes(f0 & f1, k - 1)] +
+                            [(v, m) for v, m in primes(f0, k - 1) if cube_table(v, m, k - 1) & ~f1] +
+                            [(v | top, m) for v, m in primes(f1, k - 1) if cube_table(v, m, k - 1) & ~f0])
+        return memo[(f, k)]
+
+    found = sorted(primes(on | dc, n), key=lambda t: (-bin(t[1]).count("1"), t))
+    cov = [cube_table(v, m, n) & on for v, m in found]
+    return [t for i, t in enumerate(found) if cov[i] and not any(
+        j != i and cov[i] & ~cov[j] == 0 and (cov[i] != cov[j] or j < i) for j in range(len(found)))]
+
+
+def clinch_scenarios(S, week, wins, pf, records, games, sims):
+    """What each team needs in the last regular-season week to make the playoffs.
+
+    For team t, the yes/no questions that can matter are who wins each game
+    involving t or a rival (a team within one win of t), and whether t finishes
+    ahead of each rival in total points, the tiebreak. Every combination of
+    answers puts t in or out, or can't happen (t can't beat a team it leads in
+    points and still finish behind it), and the combinations that put t in
+    reduce to the shortest conditions that guarantee a spot. This part is
+    exact and uses no forecast. The simulated scores from playoff_odds only
+    give each condition its chance, which decides whether it is listed as a
+    long shot. Exact ties, in a game or in total points, are ignored.
+
+    Checked against the simulation: in every simulated week, a team's
+    conditions say "in" exactly when the simulated final standings put it in."""
+    rids = list(S.managers)
+    spots = S.playoff_teams
+    n_sims = len(sims[(week, rids[0])])
+    made = []                               # who gets in, in each simulated week, from the full standings
+    for i in range(n_sims):
+        w, p = dict(wins), dict(pf)
+        for a, b in games:
+            sa, sb = sims[(week, a)][i], sims[(week, b)][i]
+            w[a if sa > sb else b] += 1
+            p[a] += sa; p[b] += sb
+        made.append(set(sorted(rids, key=lambda r: (-w[r], -p[r]))[:spots]))
+
+    clinched, eliminated, alive = [], [], []
+    for t in sorted(rids, key=lambda r: (-wins[r], -pf[r])):
+        rivals = [x for x in rids if x != t and abs(wins[x] - wins[t]) <= 1]
+        settled_above = sum(1 for x in rids if x != t and x not in rivals and wins[x] > wins[t])
+        rel = [g for g in games if t in g or set(g) & set(rivals)]
+        n = len(rel) + len(rivals)
+        if n > MAX_QUESTIONS:
+            say(f"clinch scenarios skipped: {S.username(t)}'s spot turns on {n} questions")
+            return None
+        ahead_bit = {x: 1 << (len(rel) + j) for j, x in enumerate(rivals)}
+
+        def outcome(bits):
+            """'in', 'out' or None (impossible) for one combination of answers."""
+            winners = {a if bits >> i & 1 else b for i, (a, b) in enumerate(rel)}
+            for a, b in rel:
+                o = b if a == t else a if b == t else None
+                if o in ahead_bit:
+                    ahead, lead = bool(bits & ahead_bit[o]), pf[t] - pf[o]
+                    if (t in winners and lead >= 0 and not ahead) or (o in winners and lead <= 0 and ahead):
+                        return None
+            wt = wins[t] + (t in winners)
+            above = settled_above + sum(1 for x in rivals if wins[x] + (x in winners) > wt or
+                                        (wins[x] + (x in winners) == wt and not bits & ahead_bit[x]))
+            return "in" if above < spots else "out"
+
+        results = [outcome(bits) for bits in range(1 << n)]
+        table = lambda r: int("".join("1" if x == r else "0" for x in reversed(results)), 2)
+        on, dc = table("in"), table(None)
+
+        # each simulated week as a combination of answers
+        sim_bits = []
+        for i in range(n_sims):
+            bits = sum(1 << j for j, (a, b) in enumerate(rel) if sims[(week, a)][i] > sims[(week, b)][i])
+            bits |= sum(b for x, b in ahead_bit.items() if pf[t] + sims[(week, t)][i] > pf[x] + sims[(week, x)][i])
+            sim_bits.append(bits)
+        for i, bits in enumerate(sim_bits):
+            assert results[bits] is not None, f"{S.username(t)}: simulated week {i} is one the clinch logic calls impossible"
+            assert (results[bits] == "in") == (t in made[i]), \
+                f"{S.username(t)}: clinch logic and simulated standings disagree in week {i}"
+        if "out" not in results:
+            clinched.append(S.username(t)); continue
+        if "in" not in results:
+            eliminated.append(S.username(t)); continue
+
+        conditions = prime_implicants(n, on, dc)
+        for i, bits in enumerate(sim_bits):
+            assert any((bits & ~mask) == v for v, mask in conditions) == (t in made[i]), \
+                f"{S.username(t)}: the listed conditions and simulated standings disagree in week {i}"
+        ways, kinds = [], {"win": 0, "loss": 0, "loses": 1, "ahead": 2}
+        for v, mask in conditions:
+            needs = []
+            for i in range(n):
+                if mask >> i & 1:
+                    continue
+                yes = v >> i & 1
+                if i < len(rel):
+                    a, b = rel[i]
+                    winner, loser = (a, b) if yes else (b, a)
+                    needs.append({"type": "win"} if winner == t else {"type": "loss"} if loser == t else
+                                 {"type": "loses", "team": S.username(loser), "to": S.username(winner)})
+                else:
+                    x = rivals[i - len(rel)]
+                    needs.append({"type": "ahead" if yes else "behind", "of": S.username(x), "lead": round(pf[t] - pf[x], 2)})
+            needs.sort(key=lambda c: kinds.get(c["type"], 3))
+            hits = sum(1 for bits in sim_bits if (bits & ~mask) == v)
+            ways.append({"needs": needs, "p": round(hits / n_sims, 4)})
+        ways.sort(key=lambda w: (len(w["needs"]), min(kinds.get(c["type"], 3) for c in w["needs"]), -w["p"]))
+        alive.append({"username": S.username(t), "record": records[t], "points_for": round(pf[t], 2),
+                      "ways": [w for w in ways if w["p"] >= LONG_SHOT],
+                      "long_shots": [w for w in ways if w["p"] < LONG_SHOT]})
+    counts = ", ".join(f"{a['username']} {len(a['ways'])}+{len(a['long_shots'])}" for a in alive)
+    say(f"clinch scenarios for week {week}: {len(clinched)} clinched, {len(eliminated)} eliminated, "
+        f"{len(alive)} alive (ways in + long shots: {counts})")
+    return {"week": week, "spots": spots, "tiebreak": "wins, then total points", "long_shot": LONG_SHOT, "sims": n_sims,
+            "clinched": clinched, "eliminated": eliminated, "teams": alive}
 
 
 def player_row(S, pid, rid, week, pts):
@@ -510,11 +672,12 @@ def champion(S, week):
 def build(S, week, with_odds, out=DIVES):
     path = out / f"{S.season}_w{week:02d}.json"
     lk = luck(S, week)
-    odds = None
+    odds = clinch = None
     if with_odds and week < S.reg_weeks + 3:       # until the final has been played
-        odds = playoff_odds(S, week, lk["teams"])
+        odds, clinch = playoff_odds(S, week, lk["teams"])
     elif path.exists():
-        odds = json.loads(path.read_text()).get("playoff_odds")
+        old = json.loads(path.read_text())
+        odds, clinch = old.get("playoff_odds"), old.get("clinch")
     pl = players(S, week)
     if week <= S.reg_weeks:
         pf = {t["username"]: t["points_for"] for t in lk["teams"]}
@@ -527,7 +690,7 @@ def build(S, week, with_odds, out=DIVES):
             "regular_season_weeks": S.reg_weeks, "playoff_teams": S.playoff_teams,
             "managers": {m["username"]: m for m in S.managers.values()},
             "grading": {"week": grade(S, [week]), "season": grade(S, [w for w in S.scored if w <= week])},
-            "luck": lk, "playoff_odds": odds, "players": pl, "teams": team_profiles(S, week, pl["season"]),
+            "luck": lk, "playoff_odds": odds, "clinch": clinch, "players": pl, "teams": team_profiles(S, week, pl["season"]),
             "playoff_round": playoff_round(S, week), "champion": champion(S, week)}
     out.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(dive, separators=(",", ":")))

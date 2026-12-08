@@ -213,9 +213,44 @@ async function loadPlayoffOdds() {
 		playoffOdds = Object.fromEntries(dive.playoff_odds.teams.map(t =>
 			[t.username, settled ? (t.p_playoffs > 0.5 ? 'In' : 'Out') : oddsText(t.p_playoffs)]));
 		renderStandings();
+		if (dive.clinch && inSeason && currentWeek === dive.clinch.week) renderClinch(dive);
 	} catch (e) {
 		// no dive yet: the standings simply go without the odds column
 	}
+}
+
+function renderClinch(dive) {
+	// What each team still alive needs in the last regular-season week, worked out by
+	// data-extraction/weekly_dive.py (clinch_scenarios). Any one line on a card is enough.
+	const C = dive.clinch;
+	const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+	const m = (u) => { const r = dive.managers[u] || { name: u, team: '' }; return { ...r, name: esc(r.name), team: esc(r.team) }; };
+	const need = (c) => {
+		if (c.type === 'win') return 'Win';
+		if (c.type === 'loss') return 'Lose';
+		if (c.type === 'loses') return `${m(c.team).name} loses`;
+		if (c.type === 'ahead') return c.lead > 0
+			? `Stay ahead of ${m(c.of).name} in total points (lead ${c.lead.toFixed(2)})`
+			: `Outscore ${m(c.of).name} by ${(0.01 - c.lead).toFixed(2)}+ this week`;
+		return `Finish behind ${m(c.of).name} in total points`;
+	};
+	const way = (w) => w.needs.map(need).join(' <span class="and">+</span> ');
+	const avatar = (u) => esc(m(u).avatar || DEFAULT_AVATAR);
+	const cards = C.teams.map(t => `<div class="clinch-card">
+		<div class="clinch-head"><img src="${avatar(t.username)}" alt=""><div class="who"><strong>${m(t.username).name}</strong><small>${m(t.username).team} · ${t.record}</small></div></div>
+		${t.ways.length ? `<div class="clinch-label">In with any one of these</div><ul class="clinch-ways">${t.ways.map(w => `<li>${way(w)}</li>`).join('')}</ul>` : ''}
+		${t.long_shots.length ? `<div class="clinch-label">${t.ways.length ? 'Or a long shot' : 'In only with a long shot'}</div><ul class="clinch-ways long-shots">${t.long_shots.map(w => `<li>${way(w)}</li>`).join('')}</ul>` : ''}
+	</div>`);
+	const names = (list) => list.map(u => m(u).name).join(', ') || 'nobody yet';
+	document.getElementById('clinch-title').textContent = `Playoff picture going into week ${C.week}`;
+	document.getElementById('clinch-note').innerHTML =
+		`Week ${C.week} is the last week of the regular season. The top ${C.spots} make the playoffs, and ties on wins go to total points. ` +
+		`A team below is in if any one line on its card happens. Long shots happened in fewer than 1 in ${Math.round(1 / C.long_shot).toLocaleString()} ` +
+		`of the simulated week ${C.week}s <a class="tag-forecast mini" href="forecasts.html" title="Uses the playoff-odds simulation">F</a>.`;
+	document.getElementById('clinch-grid').innerHTML = cards.join('');
+	document.getElementById('clinch-settled').innerHTML =
+		`<strong>Clinched:</strong> ${names(C.clinched)}. <strong>Eliminated:</strong> ${names(C.eliminated)}.`;
+	document.getElementById('clinch-section').style.display = '';
 }
 
 function renderStandings() {
