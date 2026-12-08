@@ -57,3 +57,11 @@ Mike chose to ship straight to `main`.
 **Homepage (headless Chrome, 1400 and 390 px wide):** with the week 13 dive, the section shows 4 cards and the clinched and eliminated lines. With the committed week 12 dive, there's no section. The only failed request is `weeks/2026_w14.json`, the expected 404 before Thursday's lock. Recaps, Season, Forecasts and two profiles load the new week 13 dive with no errors.
 
 **Watch live:** the scheduled Tuesday run will rebuild week 13 with the same code, so the conditions stay the same and the chances move with Wednesday's waivers and new projections. The section disappears when week 14's dive is built (Tuesday 2026-12-15).
+
+## Follow-up: tied games (2026-12-08)
+
+Nick pointed out in the league chat that a tie with Buddy also gets him in, and the card said only "Win". He's right. A tie leaves Buddy at 6-7-1, below all three 7-6 teams, and no one else can reach 7 wins. A check of every result in the other 6 games (each a win, loss or tie, with Nick losing every points tiebreak) never put him lower than 8th, whether a tie counts as half a win or not at all. Mike asked to fix the cards and push.
+
+- `weekly_dive.py`: a tied game counts as half a win for each side, as `playoff_odds()` already does. The conditions are still found over wins and losses only. Then each game a condition names gets checked: if a tie in that game, with the rest of the condition, always puts the team in (or can't happen), and can happen at all, that question is marked `or_tie`. A condition naming two games is widened one game at a time, and each step checks every mix of stated results and ties. Ties in games a condition doesn't name, and exact ties in total points, are still ignored.
+- `dashboard.js`: `or_tie` reads "Win or tie", "Lose or tie", or "Buddy doesn't beat Nick". The note says a tied game counts as half a win.
+- Verified by: rebuilding week 13 on live data with every built-in check passing; Nick's, Mike's and Casey's "Win" become "Win or tie"; Mike's and Casey's "Buddy loses" becomes "Buddy doesn't beat Nick"; Buddy's "Win" stays as it is; the 2025 dry run and `--all` still pass; a headless load of the homepage.

@@ -230,9 +230,10 @@ function renderClinch(dive) {
 	const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 	const m = (u) => { const r = dive.managers[u] || { name: u, team: '' }; return { ...r, name: esc(r.name), team: esc(r.team) }; };
 	const need = (c) => {
-		if (c.type === 'win') return 'Win';
-		if (c.type === 'loss') return 'Lose';
-		if (c.type === 'loses') return `${m(c.team).name} loses`;
+		// or_tie: a tie in that game does the job too
+		if (c.type === 'win') return c.or_tie ? 'Win or tie' : 'Win';
+		if (c.type === 'loss') return c.or_tie ? 'Lose or tie' : 'Lose';
+		if (c.type === 'loses') return c.or_tie ? `${m(c.team).name} doesn't beat ${m(c.to).name}` : `${m(c.team).name} loses`;
 		if (c.type === 'ahead') return c.lead > 0
 			? `Stay ahead of ${m(c.of).name} in total points (lead ${c.lead.toFixed(2)})`
 			: `Outscore ${m(c.of).name} by ${(0.01 - c.lead).toFixed(2)}+ this week`;
@@ -252,7 +253,7 @@ function renderClinch(dive) {
 	const names = (list) => list.map(u => m(u).name).join(', ') || 'nobody yet';
 	document.getElementById('clinch-title').textContent = `Playoff picture going into week ${C.week}`;
 	document.getElementById('clinch-note').innerHTML =
-		`Week ${C.week} is the last week of the regular season. The top ${C.spots} make the playoffs, and ties on wins go to total points. ` +
+		`Week ${C.week} is the last week of the regular season. The top ${C.spots} make the playoffs, a tied game counts as half a win, and ties on wins go to total points. ` +
 		`A team below is in if any one line on its card happens. The lines themselves are certain; the percentages are how often each one happened in ` +
 		`${C.sims.toLocaleString()} simulated week ${C.week}s <a class="tag-forecast mini" href="forecasts.html" title="From the playoff-odds simulation">F</a>. ` +
 		`The lines overlap, so they don't add up to the team's chance in the corner. Long shots happened less than 1 in ${Math.round(1 / C.long_shot).toLocaleString()} times.`;

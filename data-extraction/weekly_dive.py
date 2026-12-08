@@ -19,7 +19,8 @@ corrections. Playoff odds are the exception. They need rosters and projections
 as they stand now, so they are only computed for the latest scored week, and
 rerunning an older week keeps whatever odds its file already has. With one
 regular-season week left, the odds come with clinch scenarios: for each team
-still alive, every set of results that guarantees it a playoff spot.
+still alive, every set of results that guarantees it a playoff spot, noting
+where a tie does as well as a win.
 
 Every build checks its own arithmetic and stops if a check fails: league-wide
 luck sums to zero, all-play wins sum to n(n-1)/2 each week, each team's
@@ -460,7 +461,13 @@ def clinch_scenarios(S, week, wins, pf, records, games, sims):
     reduce to the shortest conditions that guarantee a spot. This part is
     exact and uses no forecast. The simulated scores from playoff_odds only
     give each condition its chance, which decides whether it is listed as a
-    long shot. Exact ties, in a game or in total points, are ignored.
+    long shot.
+
+    A tied game counts as half a win for each side, as in playoff_odds. The
+    conditions are found over wins and losses only. Then, for each game a
+    condition names, if a tie there with the rest of the condition can happen
+    and always puts t in, that game is marked or_tie ("Win or tie"). Ties in
+    games a condition doesn't name, and exact ties in total points, are ignored.
 
     Checked against the simulation: in every simulated week, a team's
     conditions say "in" exactly when the simulated final standings put it in."""
@@ -487,18 +494,25 @@ def clinch_scenarios(S, week, wins, pf, records, games, sims):
             return None
         ahead_bit = {x: 1 << (len(rel) + j) for j, x in enumerate(rivals)}
 
-        def outcome(bits):
-            """'in', 'out' or None (impossible) for one combination of answers."""
-            winners = {a if bits >> i & 1 else b for i, (a, b) in enumerate(rel)}
-            for a, b in rel:
+        def outcome(bits, tied=0):
+            """'in', 'out' or None (impossible) for one combination of answers.
+
+            Games whose bit is set in tied end level (their answer bit is unused)."""
+            winners = {a if bits >> i & 1 else b for i, (a, b) in enumerate(rel) if not tied >> i & 1}
+            halves = {x for i, g in enumerate(rel) if tied >> i & 1 for x in g}
+            for i, (a, b) in enumerate(rel):
                 o = b if a == t else a if b == t else None
                 if o in ahead_bit:
                     ahead, lead = bool(bits & ahead_bit[o]), pf[t] - pf[o]
-                    if (t in winners and lead >= 0 and not ahead) or (o in winners and lead <= 0 and ahead):
+                    if tied >> i & 1:              # a level game leaves the gap in total points as it was
+                        if lead and ahead != (lead > 0):
+                            return None
+                    elif (t in winners and lead >= 0 and not ahead) or (o in winners and lead <= 0 and ahead):
                         return None
-            wt = wins[t] + (t in winners)
-            above = settled_above + sum(1 for x in rivals if wins[x] + (x in winners) > wt or
-                                        (wins[x] + (x in winners) == wt and not bits & ahead_bit[x]))
+            score = lambda x: wins[x] + (x in winners) + 0.5 * (x in halves)
+            wt = score(t)
+            above = settled_above + sum(1 for x in rivals if score(x) > wt or
+                                        (score(x) == wt and not bits & ahead_bit[x]))
             return "in" if above < spots else "out"
 
         results = [outcome(bits) for bits in range(1 << n)]
@@ -524,9 +538,40 @@ def clinch_scenarios(S, week, wins, pf, records, games, sims):
         for i, bits in enumerate(sim_bits):
             assert any((bits & ~mask) == v for v, mask in conditions) == (t in made[i]), \
                 f"{S.username(t)}: the listed conditions and simulated standings disagree in week {i}"
+
+        level = {}
+
+        def level_table(tied):
+            """Truth tables of the combinations that put t in and of those that can't happen, with the games in tied level."""
+            if tied not in level:
+                res = [outcome(bits, tied) for bits in range(1 << n)]
+                level[tied] = tuple(int("".join("1" if x == r else "0" for x in reversed(res)), 2) for r in ("in", None))
+            return level[tied]
+
+        def or_tie(v, mask):
+            """The games named in condition (v, mask) where a tie does the job too, as a bitmask over rel.
+
+            Games are added one at a time. Each must leave every mix of ties and
+            stated results in the games added so far putting t in (or impossible),
+            and a tie in it must be able to happen with the rest of the condition."""
+            cube, tied = cube_table(v, mask, n), 0
+            for i in range(len(rel)):
+                if mask >> i & 1:
+                    continue
+                trial = s = tied | 1 << i
+                ok = True
+                while s and ok:                    # every subset of trial that ties game i
+                    if s >> i & 1:
+                        on_s, dc_s = level_table(s)
+                        ok = not cube & ~(on_s | dc_s)
+                    s = (s - 1) & trial
+                if ok and cube & level_table(1 << i)[0]:
+                    tied = trial
+            return tied
+
         ways, kinds = [], {"win": 0, "loss": 0, "loses": 1, "ahead": 2}
         for v, mask in conditions:
-            needs = []
+            needs, tie_ok = [], or_tie(v, mask)
             for i in range(n):
                 if mask >> i & 1:
                     continue
@@ -534,8 +579,11 @@ def clinch_scenarios(S, week, wins, pf, records, games, sims):
                 if i < len(rel):
                     a, b = rel[i]
                     winner, loser = (a, b) if yes else (b, a)
-                    needs.append({"type": "win"} if winner == t else {"type": "loss"} if loser == t else
-                                 {"type": "loses", "team": S.username(loser), "to": S.username(winner)})
+                    need = ({"type": "win"} if winner == t else {"type": "loss"} if loser == t else
+                            {"type": "loses", "team": S.username(loser), "to": S.username(winner)})
+                    if tie_ok >> i & 1:
+                        need["or_tie"] = True
+                    needs.append(need)
                 else:
                     x = rivals[i - len(rel)]
                     needs.append({"type": "ahead" if yes else "behind", "of": S.username(x), "lead": round(pf[t] - pf[x], 2)})
