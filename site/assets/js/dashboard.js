@@ -158,7 +158,7 @@ async function showWeek(week) {
 	} else {
 		note.textContent = week !== currentWeek || !inSeason ? 'No forecast was locked for this week.'
 			: played ? `Week ${week}'s forecast hasn't been locked yet. Win chances appear once Thursday's run finishes.`
-			: `Win chances for week ${week} lock Thursday morning, before the first kickoff.`;
+			: `Win chances for week ${week} appear once Thursday's forecast is locked.`;
 	}
 
 	const byId = {};
